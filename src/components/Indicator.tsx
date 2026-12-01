@@ -1,6 +1,7 @@
-import { useAtomValue } from "jotai";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useAtomValue, useStore } from "jotai";
+import React, { useCallback, useEffect, useRef } from "react";
 import { pageDirectionAtom } from "../atoms/app";
+import { openingImageIndexAtom } from "../atoms/source";
 import { useImageData } from "../hooks/images";
 
 /** コンポーネント全体のラッパーのスタイル */
@@ -34,8 +35,9 @@ const PAGE_STRING_STYLE: React.CSSProperties = {
 export function Indicator() {
   const imageData = useImageData();
   const elementRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const isDragging = useRef(false);
   const direction = useAtomValue(pageDirectionAtom);
+  const store = useStore();
 
   const index = imageData.index;
   const list = imageData.list;
@@ -66,19 +68,22 @@ export function Indicator() {
         const ratio = direction === "left" ? 1 - clickX / width : clickX / width;
         const idx = Math.floor(ratio * list.length);
 
+        if (e.type === "mousemove" && idx === store.get(openingImageIndexAtom)) {
+          return;
+        }
         void moveIndex({ index: idx });
       }
     },
-    [direction, list.length, moveIndex],
+    [direction, list.length, moveIndex, store],
   );
 
   /** クリック時に呼び出されるコールバック */
   const handleClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement> | MouseEvent) => {
+    (e: React.MouseEvent<HTMLDivElement>) => {
       // 左クリックのときだけ移動処理を実行する
       if (e.button === 0) {
         handleMoveEvent(e);
-        setIsDragging(true);
+        isDragging.current = true;
       }
     },
     [handleMoveEvent],
@@ -86,12 +91,12 @@ export function Indicator() {
 
   /** ドラッグ中に呼び出されるコールバック */
   const handleDrag = useCallback(
-    (e: React.MouseEvent<HTMLDivElement> | MouseEvent) => {
-      if (isDragging) {
+    (e: MouseEvent) => {
+      if (isDragging.current) {
         handleMoveEvent(e);
       }
     },
-    [isDragging, handleMoveEvent],
+    [handleMoveEvent],
   );
 
   // 要素の外（ウィンドウ内）でドラッグされたときにページを移動するためのリスナーを追加
@@ -105,7 +110,7 @@ export function Indicator() {
   // 要素の外（ウィンドウ内）でマウスアップされたときにドラッグを解除するためのリスナーを追加
   useEffect(() => {
     const handleMouseUp = () => {
-      setIsDragging(false);
+      isDragging.current = false;
     };
     document.addEventListener("mouseup", handleMouseUp);
     return () => {
@@ -114,15 +119,7 @@ export function Indicator() {
   }, []);
 
   return (
-    <div
-      style={CONTAINER_STYLE}
-      ref={elementRef}
-      onMouseDown={handleClick}
-      onMouseMove={handleDrag}
-      onMouseUp={() => {
-        setIsDragging(false);
-      }}
-    >
+    <div style={CONTAINER_STYLE} ref={elementRef} onMouseDown={handleClick}>
       <div style={barStyle}></div>
       <div style={PAGE_STRING_STYLE}>{pageStr}</div>
     </div>

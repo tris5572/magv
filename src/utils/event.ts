@@ -35,8 +35,12 @@ export function getHorizontalSwitchEvent(event: AppEvent): AppEvent {
 /**
  * マウス移動時にカーソルを再表示するべきかどうかを判定する
  */
-export function shouldShowCursorOnMouseMove(isCursorVisible: boolean): boolean {
-  return !isCursorVisible;
+export function shouldShowCursorOnMouseMove(
+  isCursorVisible: boolean,
+  event: Pick<MouseEvent, "isTrusted" | "movementX" | "movementY">,
+): boolean {
+  // WebView はポインターが静止していても、表示内容の変化で mousemove を発行する。
+  return !isCursorVisible && event.isTrusted && Boolean(event.movementX || event.movementY);
 }
 
 /**

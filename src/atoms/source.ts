@@ -3,6 +3,7 @@ import { exists, rename } from "@tauri-apps/plugin-fs";
 import { atom } from "jotai";
 import type { DataSource, ImageData, LastIndex } from "../types/data";
 import { AppEvent } from "../types/event";
+import type { ViewImageMode } from "../types/image";
 import { extractArchiveImages } from "../utils/archive";
 import { ArchiveImageCache } from "../utils/archiveCache";
 import {
@@ -291,9 +292,6 @@ export const openFileAtom = atom(
 
     // ページを表示
     await set(moveIndexAtom, { index });
-
-    // カーソルを非表示にする
-    set(isCursorVisibleAtom, false);
   },
 );
 
@@ -397,11 +395,14 @@ export const moveIndexAtom = atom(
     {
       index,
       forceSingle = false,
+      hideCursor = true,
     }: {
       /** 開くインデックス */
       index: number | undefined;
       /** 強制的に1枚表示にするかどうかのフラグ */
       forceSingle?: boolean;
+      /** ページを移動せずに表示設定だけを更新する場合は false */
+      hideCursor?: boolean;
     },
   ) => {
     const dataSource = get($openingSourceAtom);
@@ -417,6 +418,14 @@ export const moveIndexAtom = atom(
     if (index1 === undefined) {
       return; // 指定されたインデックスのファイルが存在しないときは何もしない
     }
+
+    const showPage = (image: ViewImageMode) => {
+      if (hideCursor) {
+        set(isCursorVisibleAtom, false);
+      }
+      set(viewingImageAtom, image);
+    };
+
     set(resetSlideshowAtom); // ページ移動したため、スライドショーの経過時間をリセット。手動と自動(スライドショー)の区別なくリセットしても問題ない
     set($openingImageIndexAtom, index1); // 最後に開いたページを保持
 
@@ -432,7 +441,7 @@ export const moveIndexAtom = atom(
 
       const blob = dataSource.images.at(index1)?.source;
       if (blob) {
-        set(viewingImageAtom, {
+        showPage({
           type: "single",
           source: dataSource.images[index1].source,
         });
@@ -446,7 +455,7 @@ export const moveIndexAtom = atom(
 
     // 1枚目が横長のときは、1枚目のみを表示する
     if (dataSource.images[index1].orientation === "landscape") {
-      set(viewingImageAtom, {
+      showPage({
         type: "single",
         source: dataSource.images[index1].source,
       });
@@ -460,7 +469,7 @@ export const moveIndexAtom = atom(
       dataSource.images[index1].orientation === "portrait" &&
       dataSource.images[index2].orientation === "portrait"
     ) {
-      set(viewingImageAtom, {
+      showPage({
         type: "double",
         source1: dataSource.images[index1].source,
         source2: dataSource.images[index2].source,
@@ -473,7 +482,7 @@ export const moveIndexAtom = atom(
     }
 
     // 1枚目が縦長で2枚目が横長のときは、1枚目のみを表示する
-    set(viewingImageAtom, {
+    showPage({
       type: "single",
       source: dataSource.images[index1].source,
     });
@@ -566,7 +575,7 @@ const moveLastPageAtom = atom(null, async (get, set) => {
  */
 const updatePageAtom = atom(null, async (get, set) => {
   const index = get($openingImageIndexAtom);
-  await set(moveIndexAtom, { index });
+  await set(moveIndexAtom, { index, hideCursor: false });
 });
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =

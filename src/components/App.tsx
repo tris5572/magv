@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { type CSSProperties, useCallback, useEffect, useRef } from "react";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect } from "react";
 import { isCursorVisibleAtom, isOpeningRenameViewAtom } from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
 import { openFileAtom } from "../atoms/source";
@@ -47,40 +47,30 @@ export function App() {
  * カーソル表示を制御するカスタムフック
  */
 function useCursorVisibilityController() {
-  const [isCursorVisible, setIsCursorVisible] = useAtom(isCursorVisibleAtom);
-  const isCursorVisibleRef = useRef(isCursorVisible);
+  const store = useStore();
 
-  useEffect(() => {
-    isCursorVisibleRef.current = isCursorVisible;
-  }, [isCursorVisible]);
-
-  // 非表示中のみ、マウス移動をトリガーにカーソルを再表示する
-  useEffect(() => {
-    const handleMouseMove = () => {
-      if (shouldShowCursorOnMouseMove(isCursorVisibleRef.current)) {
-        setIsCursorVisible(true);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const syncVisibility = () => {
+      root.classList.toggle("cursor-hidden", !store.get(isCursorVisibleAtom));
+    };
+    const handleMouseMove = (event: MouseEvent) => {
+      if (shouldShowCursorOnMouseMove(store.get(isCursorVisibleAtom), event)) {
+        store.set(isCursorVisibleAtom, true);
       }
     };
 
-    document.addEventListener("mousemove", handleMouseMove);
-    return () => {
-      document.removeEventListener("mousemove", handleMouseMove);
-    };
-  }, [setIsCursorVisible]);
+    const unsubscribe = store.sub(isCursorVisibleAtom, syncVisibility);
+    syncVisibility();
+    // ページバーのドラッグ処理より先に再表示を判定する。
+    document.addEventListener("mousemove", handleMouseMove, true);
 
-  // カーソルを表示/非表示する
-  useEffect(() => {
-    document.documentElement.classList.toggle("cursor-hidden", !isCursorVisible);
-    // void getCurrentWindow().setCursorVisible(isCursorVisible); // なぜか効かないのでコメントアウト
-  }, [isCursorVisible]);
-
-  // 終了時は必ずカーソルを表示へ戻す
-  useEffect(() => {
     return () => {
-      document.documentElement.classList.remove("cursor-hidden");
-      // void getCurrentWindow().setCursorVisible(true); // なぜか効かないのでコメントアウト
+      document.removeEventListener("mousemove", handleMouseMove, true);
+      unsubscribe();
+      root.classList.remove("cursor-hidden");
     };
-  }, []);
+  }, [store]);
 }
 
 /**

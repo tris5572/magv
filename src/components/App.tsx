@@ -1,7 +1,12 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect } from "react";
-import { isCursorVisibleAtom, isOpeningRenameViewAtom } from "../atoms/app";
+import {
+  cursorHideRequestAtom,
+  isCursorVisibleAtom,
+  isOpeningRenameViewAtom,
+} from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
 import { openFileAtom } from "../atoms/source";
 import { useAppMenu } from "../hooks/menu";
@@ -18,6 +23,25 @@ const APP_STYLE: CSSProperties = {
   display: "grid",
   gridTemplateRows: "1fr 32px",
 };
+
+let nativeCursorUpdate = Promise.resolve();
+let nativeCursorVersion = 0;
+
+/** IPC を直列化し、マウス移動後に古い非表示要求が適用されないようにする。 */
+function syncNativeCursor(hidden: boolean) {
+  if (!isTauri()) return;
+
+  const version = ++nativeCursorVersion;
+  nativeCursorUpdate = nativeCursorUpdate
+    .then(async () => {
+      if (version === nativeCursorVersion) {
+        await invoke("set_native_cursor_hidden", { hidden });
+      }
+    })
+    .catch((error: unknown) => {
+      console.warn("カーソルの表示状態を OS に反映できなかった", error);
+    });
+}
 
 /**
  * アプリのメインコンポーネント
@@ -52,23 +76,29 @@ function useCursorVisibilityController() {
   useLayoutEffect(() => {
     const root = document.documentElement;
     const syncVisibility = () => {
-      root.classList.toggle("cursor-hidden", !store.get(isCursorVisibleAtom));
+      const hidden = store.get(cursorHideRequestAtom) !== null;
+      root.classList.toggle("cursor-hidden", hidden);
+      syncNativeCursor(hidden);
     };
+    const showCursor = () => store.set(isCursorVisibleAtom, true);
     const handleMouseMove = (event: MouseEvent) => {
       if (shouldShowCursorOnMouseMove(store.get(isCursorVisibleAtom), event)) {
-        store.set(isCursorVisibleAtom, true);
+        showCursor();
       }
     };
 
-    const unsubscribe = store.sub(isCursorVisibleAtom, syncVisibility);
+    const unsubscribe = store.sub(cursorHideRequestAtom, syncVisibility);
     syncVisibility();
     // ページバーのドラッグ処理より先に再表示を判定する。
     document.addEventListener("mousemove", handleMouseMove, true);
+    window.addEventListener("blur", showCursor);
 
     return () => {
       document.removeEventListener("mousemove", handleMouseMove, true);
+      window.removeEventListener("blur", showCursor);
       unsubscribe();
       root.classList.remove("cursor-hidden");
+      syncNativeCursor(false);
     };
   }, [store]);
 }

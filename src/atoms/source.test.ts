@@ -4,7 +4,12 @@ import { AppEvent } from "../types/event";
 import { extractArchiveImages } from "../utils/archive";
 import { getFileList, getPathKind } from "../utils/files";
 import { getImageOrientation } from "../utils/utils";
-import { isCursorVisibleAtom, singleOrDoubleAtom, viewingImageAtom } from "./app";
+import {
+  cursorHideRequestAtom,
+  isCursorVisibleAtom,
+  singleOrDoubleAtom,
+  viewingImageAtom,
+} from "./app";
 import { logMessageAtom } from "./log";
 import {
   handleAppEvent,
@@ -142,6 +147,34 @@ test("上下の切替と先読みには外側のファイルパスを渡す", as
   await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
   expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("b.zip");
   expect(nativeWindow.setFocus).toHaveBeenCalledTimes(1); // 最初にファイルを開いたときだけ
+});
+
+test("カーソルが非表示のままでも、アーカイブ切替とその後のページ送りで非表示を要求する", async () => {
+  const store = createStore();
+  const paths = ["/cursor-first.zip", "/cursor-second.zip"];
+  vi.mocked(getFileList).mockResolvedValue(paths);
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, paths[0]);
+
+  for (const event of [AppEvent.SWITCH_NEXT_SOURCE, AppEvent.SWITCH_PREV_SOURCE]) {
+    const beforeSwitch = store.get(cursorHideRequestAtom);
+    const switching = store.set(handleAppEvent, event);
+    const duringSwitch = store.get(cursorHideRequestAtom);
+    expect(duringSwitch).not.toBe(beforeSwitch);
+    await switching;
+    expect(store.get(cursorHideRequestAtom)).not.toBe(duringSwitch);
+    expect(store.get(isCursorVisibleAtom)).toBe(false);
+
+    const beforePageTurn = store.get(cursorHideRequestAtom);
+    const pageBefore = store.get(viewingImageAtom);
+    const turningPage = store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+    const duringPageTurn = store.get(cursorHideRequestAtom);
+    expect(duringPageTurn).not.toBe(beforePageTurn);
+    await turningPage;
+    expect(store.get(viewingImageAtom)).not.toBe(pageBefore);
+    expect(store.get(cursorHideRequestAtom)).not.toBe(duringPageTurn);
+    expect(store.get(isCursorVisibleAtom)).toBe(false);
+  }
 });
 
 test("先読み対象外だったファイルは、通常表示で読み直して結果を共有する", async () => {

@@ -187,7 +187,7 @@ const preloadArchiveImagesAtom = atom(null, (get, set, paths: (string | undefine
  */
 export const openFileAtom = atom(
   null,
-  async (get, set, path: string | undefined) => {
+  async (get, set, path: string | undefined, { focusWindow = true } = {}) => {
     // パスがない場合は何もしない
     if (!path) {
       return;
@@ -244,9 +244,13 @@ export const openFileAtom = atom(
     }
     await set(updateOpeningSourcePathAtom, openingSourcePath);
     set(addRecentSourcePathAtom, openingSourcePath);
-
-    void getCurrentWindow().setFocus(); // ウィンドウを前面に出す
     set(stopSlideshowAtom); // スライドショーを停止する
+
+    if (focusWindow) {
+      void getCurrentWindow().setFocus().catch(() => {
+        // フォーカスを取得できなくても、ファイルは開く。
+      });
+    }
 
     // 前後のデータソースのパスを更新して保持する
     const dataSource = get($openingSourceAtom);
@@ -587,7 +591,7 @@ const updatePageAtom = atom(null, async (get, set) => {
  */
 const openNextSourceAtom = atom(null, async (get, set) => {
   const path = get($nextSourcePathAtom);
-  await set(openFileAtom, path);
+  await set(openFileAtom, path, { focusWindow: false });
 });
 
 /**
@@ -595,7 +599,7 @@ const openNextSourceAtom = atom(null, async (get, set) => {
  */
 const openPrevSourceAtom = atom(null, async (get, set) => {
   const path = get($prevSourcePathAtom);
-  await set(openFileAtom, path);
+  await set(openFileAtom, path, { focusWindow: false });
 });
 
 /**
@@ -627,7 +631,7 @@ const openRandomSourceAtom = atom(null, async (get, set) => {
     const index = Math.floor(Math.random() * list.length);
     const path = list[index];
     if (path !== currentPath && (await exists(path))) {
-      await set(openFileAtom, path);
+      await set(openFileAtom, path, { focusWindow: false });
       return;
     }
   }

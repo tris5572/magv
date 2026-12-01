@@ -105,6 +105,20 @@ test("画像の準備中にカーソルが再表示されても、ページを�
   expect(store.get(openingImageIndexAtom)).toBe(1);
 });
 
+test("ウィンドウのフォーカス応答を待たずにページを表示する", async () => {
+  const store = createStore();
+  const focusing = Promise.withResolvers<void>();
+  nativeWindow.setFocus.mockReturnValueOnce(focusing.promise);
+  const opening = store.set(openFileAtom, "/focus-pending.zip");
+
+  try {
+    await vi.waitFor(() => expect(store.get(viewingImageAtom)).toBeDefined());
+  } finally {
+    focusing.resolve();
+    await opening;
+  }
+});
+
 test("現在のページの表示設定を更新してもカーソルの表示を維持する", async () => {
   const store = createStore();
   await store.set(openFileAtom, "/display-mode.zip");
@@ -127,6 +141,7 @@ test("上下の切替と先読みには外側のファイルパスを渡す", as
   expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("c.rar");
   await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
   expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("b.zip");
+  expect(nativeWindow.setFocus).toHaveBeenCalledTimes(1); // 最初にファイルを開いたときだけ
 });
 
 test("先読み対象外だったファイルは、通常表示で読み直して結果を共有する", async () => {

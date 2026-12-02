@@ -230,3 +230,19 @@ test("キャッシュはストア間で共有しない", async () => {
   await createStore().set(openFileAtom, "/book.zip");
   expect(extractArchiveImages).toHaveBeenCalledTimes(2);
 });
+
+test("切り替え前のページ読み込みが遅れても、表示が元に戻らない", async () => {
+  const store = createStore();
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, "/book/a.zip");
+
+  const orientation = Promise.withResolvers<"portrait">();
+  vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
+  const turning = store.set(moveIndexAtom, { index: 1 });
+  await store.set(openFileAtom, "/book/b.rar");
+  const current = store.get(viewingImageAtom);
+  orientation.resolve("portrait");
+  await turning;
+
+  expect(store.get(viewingImageAtom)).toBe(current);
+});

@@ -442,6 +442,7 @@ export const moveIndexAtom = atom(
     // 強制的に1枚のみを表示する場合
     if (forceSingle || singleOrDouble === "single" || index2 === undefined) {
       await set(updateImageDataAtom, [index1]);
+      if (get($openingSourceAtom) !== dataSource) return;
 
       const blob = dataSource.images.at(index1)?.source;
       if (blob) {
@@ -467,6 +468,7 @@ export const moveIndexAtom = atom(
     }
 
     await set(updateImageDataAtom, [index1, index2]);
+    if (get($openingSourceAtom) !== dataSource) return;
 
     // 1枚目と2枚目が両方とも縦長のときは、2枚とも表示する
     if (
@@ -870,7 +872,7 @@ const lastOpenIndexAtom = atom(
  */
 const updateImageDataAtom = atom(
   null,
-  async (get, set, targets: (number | undefined)[]) => {
+  async (get, _set, targets: (number | undefined)[]) => {
     const source = get($openingSourceAtom);
     if (!source) {
       return;
@@ -888,7 +890,5 @@ const updateImageDataAtom = atom(
         source.images[n].source,
       );
     }
-
-    set($openingSourceAtom, source);
   },
 );

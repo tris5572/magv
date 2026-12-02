@@ -3,7 +3,12 @@ import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tau
 import type { createStore } from "jotai";
 import { canMoveNextAtom, canMovePrevAtom, isOpenPageAtom, singleOrDoubleAtom } from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
-import { openFileAtom, recentSourcePathListAtom } from "../atoms/source";
+import {
+  canRevealInFinderAtom,
+  openFileAtom,
+  recentSourcePathListAtom,
+  revealInFinderAtom,
+} from "../atoms/source";
 import { AppEvent } from "../types/event";
 
 type Store = ReturnType<typeof createStore>;
@@ -45,6 +50,7 @@ export function attachAppMenu(store: Store) {
     canMoveNextAtom,
     canMovePrevAtom,
     isOpenPageAtom,
+    canRevealInFinderAtom,
     singleOrDoubleAtom,
     recentSourcePathListAtom,
   ].map((target) => store.sub(target, requestUpdate));
@@ -87,6 +93,7 @@ async function createAppMenu(
   let canMoveNext = store.get(canMoveNextAtom);
   let canMovePrev = store.get(canMovePrevAtom);
   let isOpenPage = store.get(isOpenPageAtom);
+  let canRevealInFinder = store.get(canRevealInFinderAtom);
   let singleOrDouble = store.get(singleOrDoubleAtom);
   let checkRevision = 0;
   let appliedCheckRevision = 0;
@@ -159,6 +166,15 @@ async function createAppMenu(
   );
 
   const recent = await own(Submenu.new({ text: "最近使った項目を開く" }));
+  const reveal = await own(
+    MenuItem.new({
+      text: "Finderで開く",
+      enabled: canRevealInFinder,
+      action: () => {
+        void store.set(revealInFinderAtom);
+      },
+    }),
+  );
   const file = await own(
     Submenu.new({
       text: "ファイル",
@@ -172,6 +188,7 @@ async function createAppMenu(
           }),
         ),
         recent,
+        reveal,
         separator,
         await own(
           MenuItem.new({
@@ -327,6 +344,11 @@ async function createAppMenu(
         await single.setEnabled(open);
         await double.setEnabled(open);
         isOpenPage = open;
+      }
+      const canReveal = store.get(canRevealInFinderAtom);
+      if (canRevealInFinder !== canReveal) {
+        await reveal.setEnabled(canReveal);
+        canRevealInFinder = canReveal;
       }
       const mode = store.get(singleOrDoubleAtom);
       const revision = checkRevision;

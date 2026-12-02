@@ -3,7 +3,13 @@ import type { ImageData } from "../types/data";
 import { AppEvent } from "../types/event";
 import { extractArchiveImages } from "../utils/archive";
 import { getFileList, getPathKind } from "../utils/files";
-import { singleOrDoubleAtom, viewingImageAtom } from "./app";
+import { getImageOrientation } from "../utils/utils";
+import {
+  cursorHideRequestAtom,
+  isCursorVisibleAtom,
+  singleOrDoubleAtom,
+  viewingImageAtom,
+} from "./app";
 import { logMessageAtom } from "./log";
 import {
   handleAppEvent,
@@ -72,6 +78,64 @@ test("見開きは連結後の画像列を使い、巻の境界でも通常ど�
   expect(store.get(viewingImageAtom)).toMatchObject({ type: "double" });
 });
 
+test("ページバーから直接移動してもカーソルを隠す", async () => {
+  const store = createStore();
+  await store.set(openFileAtom, "/page-bar.zip");
+  store.set(isCursorVisibleAtom, true);
+
+  await store.set(moveIndexAtom, { index: 1 });
+
+  expect(store.get(openingImageIndexAtom)).toBe(1);
+  expect(store.get(isCursorVisibleAtom)).toBe(false);
+});
+
+test("画像の準備中にカーソルが再表示されても、ページを表示するときに隠す", async () => {
+  const store = createStore();
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, "/slow-page.zip");
+  store.set(isCursorVisibleAtom, true);
+  const orientation = Promise.withResolvers<"portrait">();
+  vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
+  const visibleAtPageChange = vi.fn(() => store.get(isCursorVisibleAtom));
+  const unsubscribe = store.sub(viewingImageAtom, visibleAtPageChange);
+
+  const navigation = store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+  expect(visibleAtPageChange).not.toHaveBeenCalled();
+  store.set(isCursorVisibleAtom, true);
+  orientation.resolve("portrait");
+  await navigation;
+  unsubscribe();
+
+  expect(visibleAtPageChange).toHaveReturnedWith(false);
+  expect(store.get(openingImageIndexAtom)).toBe(1);
+});
+
+test("ウィンドウのフォーカス応答を待たずにページを表示する", async () => {
+  const store = createStore();
+  const focusing = Promise.withResolvers<void>();
+  nativeWindow.setFocus.mockReturnValueOnce(focusing.promise);
+  const opening = store.set(openFileAtom, "/focus-pending.zip");
+
+  try {
+    await vi.waitFor(() => expect(store.get(viewingImageAtom)).toBeDefined());
+  } finally {
+    focusing.resolve();
+    await opening;
+  }
+});
+
+test("現在のページの表示設定を更新してもカーソルの表示を維持する", async () => {
+  const store = createStore();
+  await store.set(openFileAtom, "/display-mode.zip");
+  store.set(isCursorVisibleAtom, true);
+  store.set(singleOrDoubleAtom, "single");
+
+  await store.set(handleAppEvent, AppEvent.UPDATE_PAGE);
+
+  expect(store.get(viewingImageAtom)?.type).toBe("single");
+  expect(store.get(isCursorVisibleAtom)).toBe(true);
+});
+
 test("上下の切替と先読みには外側のファイルパスを渡す", async () => {
   const store = createStore();
   vi.mocked(getFileList).mockResolvedValue(["/a.zip", "/b.zip", "/c.rar"]);
@@ -82,6 +146,35 @@ test("上下の切替と先読みには外側のファイルパスを渡す", as
   expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("c.rar");
   await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
   expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("b.zip");
+  expect(nativeWindow.setFocus).toHaveBeenCalledTimes(1); // 最初にファイルを開いたときだけ
+});
+
+test("カーソルが非表示のままでも、アーカイブ切替とその後のページ送りで非表示を要求する", async () => {
+  const store = createStore();
+  const paths = ["/cursor-first.zip", "/cursor-second.zip"];
+  vi.mocked(getFileList).mockResolvedValue(paths);
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, paths[0]);
+
+  for (const event of [AppEvent.SWITCH_NEXT_SOURCE, AppEvent.SWITCH_PREV_SOURCE]) {
+    const beforeSwitch = store.get(cursorHideRequestAtom);
+    const switching = store.set(handleAppEvent, event);
+    const duringSwitch = store.get(cursorHideRequestAtom);
+    expect(duringSwitch).not.toBe(beforeSwitch);
+    await switching;
+    expect(store.get(cursorHideRequestAtom)).not.toBe(duringSwitch);
+    expect(store.get(isCursorVisibleAtom)).toBe(false);
+
+    const beforePageTurn = store.get(cursorHideRequestAtom);
+    const pageBefore = store.get(viewingImageAtom);
+    const turningPage = store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+    const duringPageTurn = store.get(cursorHideRequestAtom);
+    expect(duringPageTurn).not.toBe(beforePageTurn);
+    await turningPage;
+    expect(store.get(viewingImageAtom)).not.toBe(pageBefore);
+    expect(store.get(cursorHideRequestAtom)).not.toBe(duringPageTurn);
+    expect(store.get(isCursorVisibleAtom)).toBe(false);
+  }
 });
 
 test("先読み対象外だったファイルは、通常表示で読み直して結果を共有する", async () => {

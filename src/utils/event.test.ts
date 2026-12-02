@@ -33,12 +33,25 @@ describe("左右操作反転 getHorizontalSwitchEvent", () => {
 });
 
 describe("カーソル表示制御", () => {
+  const mouseMove = { isTrusted: true, movementX: 1, movementY: 0 };
+
   test("カーソル非表示中はマウス移動で再表示判定が true になること", () => {
-    expect(shouldShowCursorOnMouseMove(false)).toBe(true);
+    expect(shouldShowCursorOnMouseMove(false, mouseMove)).toBe(true);
+    expect(shouldShowCursorOnMouseMove(false, { ...mouseMove, movementX: 0, movementY: -1 })).toBe(
+      true,
+    );
   });
 
   test("カーソル表示中はマウス移動で再表示判定が false になること", () => {
-    expect(shouldShowCursorOnMouseMove(true)).toBe(false);
+    expect(shouldShowCursorOnMouseMove(true, mouseMove)).toBe(false);
+  });
+
+  test("カーソルが静止したままの mousemove では再表示しないこと", () => {
+    expect(shouldShowCursorOnMouseMove(false, { ...mouseMove, movementX: 0 })).toBe(false);
+  });
+
+  test("スクリプトから発行された mousemove では再表示しないこと", () => {
+    expect(shouldShowCursorOnMouseMove(false, { ...mouseMove, isTrusted: false })).toBe(false);
   });
 
   test("ページ移動イベントでは非表示判定が true になること", () => {

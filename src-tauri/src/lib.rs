@@ -1,5 +1,7 @@
 use tauri::Manager;
 
+mod cursor;
+
 /// 渡されたパスのディレクトリ内の画像ファイルの一覧を取得する
 ///
 /// 画像であることの判定は拡張子を元にして行う
@@ -97,6 +99,16 @@ pub fn run() {
             .build(),
     );
 
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_window_event(|_, event| {
+        if matches!(
+            event,
+            tauri::WindowEvent::Focused(false) | tauri::WindowEvent::Destroyed
+        ) {
+            cursor::release();
+        }
+    });
+
     builder
         .setup(|app| {
             // プラグインによる位置・サイズの復元後に表示する。
@@ -109,8 +121,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_image_file_list,
-            get_archive_file_list
+            get_archive_file_list,
+            cursor::set_native_cursor_hidden
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_, _event| {
+            #[cfg(target_os = "macos")]
+            if matches!(_event, tauri::RunEvent::Exit) {
+                cursor::release();
+            }
+        });
 }

@@ -52,10 +52,16 @@ export const singleOrDoubleAtom = atom<"single" | "double">("double");
  */
 export const isMagnifierEnabledAtom = atom<boolean>(false);
 
-/**
- * カーソルを表示するかどうかを保持する atom
- */
-export const isCursorVisibleAtom = atom<boolean>(true);
+/** 非表示のたびに更新し、連続したページ移動でも OS に非表示を要求する。 */
+export const cursorHideRequestAtom = atom<symbol | null>(null);
+
+/** カーソルを表示するかどうかを保持する atom */
+export const isCursorVisibleAtom = atom(
+  (get) => get(cursorHideRequestAtom) === null,
+  (_get, set, visible: boolean) => {
+    set(cursorHideRequestAtom, visible ? null : Symbol());
+  },
+);
 
 /**
  * 見開き方向を切り替える atom

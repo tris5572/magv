@@ -3,6 +3,7 @@ import { exists, rename } from "@tauri-apps/plugin-fs";
 import { atom } from "jotai";
 import type { DataSource, ImageData, LastIndex } from "../types/data";
 import { AppEvent } from "../types/event";
+import type { ViewImageMode } from "../types/image";
 import { extractArchiveImages } from "../utils/archive";
 import { ArchiveImageCache } from "../utils/archiveCache";
 import {
@@ -186,7 +187,7 @@ const preloadArchiveImagesAtom = atom(null, (get, set, paths: (string | undefine
  */
 export const openFileAtom = atom(
   null,
-  async (get, set, path: string | undefined) => {
+  async (get, set, path: string | undefined, { focusWindow = true } = {}) => {
     // パスがない場合は何もしない
     if (!path) {
       return;
@@ -243,9 +244,13 @@ export const openFileAtom = atom(
     }
     await set(updateOpeningSourcePathAtom, openingSourcePath);
     set(addRecentSourcePathAtom, openingSourcePath);
-
-    void getCurrentWindow().setFocus(); // ウィンドウを前面に出す
     set(stopSlideshowAtom); // スライドショーを停止する
+
+    if (focusWindow) {
+      void getCurrentWindow().setFocus().catch(() => {
+        // フォーカスを取得できなくても、ファイルは開く。
+      });
+    }
 
     // 前後のデータソースのパスを更新して保持する
     const dataSource = get($openingSourceAtom);
@@ -291,9 +296,6 @@ export const openFileAtom = atom(
 
     // ページを表示
     await set(moveIndexAtom, { index });
-
-    // カーソルを非表示にする
-    set(isCursorVisibleAtom, false);
   },
 );
 
@@ -397,11 +399,14 @@ export const moveIndexAtom = atom(
     {
       index,
       forceSingle = false,
+      hideCursor = true,
     }: {
       /** 開くインデックス */
       index: number | undefined;
       /** 強制的に1枚表示にするかどうかのフラグ */
       forceSingle?: boolean;
+      /** ページを移動せずに表示設定だけを更新する場合は false */
+      hideCursor?: boolean;
     },
   ) => {
     const dataSource = get($openingSourceAtom);
@@ -417,6 +422,14 @@ export const moveIndexAtom = atom(
     if (index1 === undefined) {
       return; // 指定されたインデックスのファイルが存在しないときは何もしない
     }
+
+    const showPage = (image: ViewImageMode) => {
+      if (hideCursor) {
+        set(isCursorVisibleAtom, false);
+      }
+      set(viewingImageAtom, image);
+    };
+
     set(resetSlideshowAtom); // ページ移動したため、スライドショーの経過時間をリセット。手動と自動(スライドショー)の区別なくリセットしても問題ない
     set($openingImageIndexAtom, index1); // 最後に開いたページを保持
 
@@ -432,7 +445,7 @@ export const moveIndexAtom = atom(
 
       const blob = dataSource.images.at(index1)?.source;
       if (blob) {
-        set(viewingImageAtom, {
+        showPage({
           type: "single",
           source: dataSource.images[index1].source,
         });
@@ -446,7 +459,7 @@ export const moveIndexAtom = atom(
 
     // 1枚目が横長のときは、1枚目のみを表示する
     if (dataSource.images[index1].orientation === "landscape") {
-      set(viewingImageAtom, {
+      showPage({
         type: "single",
         source: dataSource.images[index1].source,
       });
@@ -460,7 +473,7 @@ export const moveIndexAtom = atom(
       dataSource.images[index1].orientation === "portrait" &&
       dataSource.images[index2].orientation === "portrait"
     ) {
-      set(viewingImageAtom, {
+      showPage({
         type: "double",
         source1: dataSource.images[index1].source,
         source2: dataSource.images[index2].source,
@@ -473,7 +486,7 @@ export const moveIndexAtom = atom(
     }
 
     // 1枚目が縦長で2枚目が横長のときは、1枚目のみを表示する
-    set(viewingImageAtom, {
+    showPage({
       type: "single",
       source: dataSource.images[index1].source,
     });
@@ -566,7 +579,7 @@ const moveLastPageAtom = atom(null, async (get, set) => {
  */
 const updatePageAtom = atom(null, async (get, set) => {
   const index = get($openingImageIndexAtom);
-  await set(moveIndexAtom, { index });
+  await set(moveIndexAtom, { index, hideCursor: false });
 });
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
@@ -578,7 +591,7 @@ const updatePageAtom = atom(null, async (get, set) => {
  */
 const openNextSourceAtom = atom(null, async (get, set) => {
   const path = get($nextSourcePathAtom);
-  await set(openFileAtom, path);
+  await set(openFileAtom, path, { focusWindow: false });
 });
 
 /**
@@ -586,7 +599,7 @@ const openNextSourceAtom = atom(null, async (get, set) => {
  */
 const openPrevSourceAtom = atom(null, async (get, set) => {
   const path = get($prevSourcePathAtom);
-  await set(openFileAtom, path);
+  await set(openFileAtom, path, { focusWindow: false });
 });
 
 /**
@@ -618,7 +631,7 @@ const openRandomSourceAtom = atom(null, async (get, set) => {
     const index = Math.floor(Math.random() * list.length);
     const path = list[index];
     if (path !== currentPath && (await exists(path))) {
-      await set(openFileAtom, path);
+      await set(openFileAtom, path, { focusWindow: false });
       return;
     }
   }

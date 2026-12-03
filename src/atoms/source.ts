@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exists, rename } from "@tauri-apps/plugin-fs";
-import { atom } from "jotai";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { atom, type PrimitiveAtom } from "jotai";
 import type { DataSource, ImageData, LastIndex } from "../types/data";
 import { AppEvent } from "../types/event";
 import type { ViewImageMode } from "../types/image";
@@ -39,10 +40,13 @@ import { addLogMessageAtom, clearLogMessageAtom } from "./log";
 // #region 内部データ保持 atom
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-/**
- * 開いているデータソースを保持する atom
- */
-const $openingSourceAtom = atom<DataSource | undefined>(undefined);
+type OpenSource = DataSource & { archivePath?: PrimitiveAtom<string> };
+
+/** 開いているデータソースを保持する atom */
+const $openingSourceAtom = atom<OpenSource | undefined>(undefined);
+
+/** 表示中の画像が属するアーカイブのパスをリネーム後も参照できるようにする。 */
+const $viewingArchivePathAtom = atom<PrimitiveAtom<string> | undefined>();
 
 /**
  * 表示している画像ファイルのインデックスを保持する atom
@@ -177,6 +181,35 @@ const preloadArchiveImagesAtom = atom(null, (get, set, paths: (string | undefine
 // #region 外部公開 atom
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
+const finderPathsAtom = atom((get) => {
+  const image = get(viewingImageAtom);
+  if (!image) return [];
+
+  const sources = image.type === "single" ? [image.source] : [image.source1, image.source2];
+  const paths = sources.filter((source) => typeof source === "string");
+  if (paths.length > 0) return paths;
+
+  // アーカイブ内の画像には実ファイルのパスがないため、元のアーカイブを選択する。
+  const archivePath = get($viewingArchivePathAtom);
+  return archivePath ? [get(archivePath)] : [];
+});
+
+export const canRevealInFinderAtom = atom((get) => get(finderPathsAtom).length > 0);
+
+export const revealInFinderAtom = atom(null, async (get, set) => {
+  const paths = get(finderPathsAtom);
+  if (paths.length === 0) return;
+
+  try {
+    await revealItemInDir(paths);
+  } catch (error) {
+    set(
+      addLogMessageAtom,
+      `Finderで開けなかった: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+});
+
 /**
  * アーカイブファイル(zip / rar) またはフォルダを開く atom
  *
@@ -208,7 +241,7 @@ export const openFileAtom = atom(
       }
 
       const fileList = await getFileList(path, "archive"); // 開くアーカイブと同じ階層にあるファイルのリスト
-      const source = { images, siblings: fileList };
+      const source = { images, siblings: fileList, archivePath: atom(path) };
 
       set($openingSourceAtom, source); // 初期化したデータを保持
       set(appModeAtom, "archive");
@@ -313,7 +346,8 @@ export const handleAppEvent = atom(
 
     if (typeof event === "object") {
       if (event.event === AppEvent.RENAME_SOURCE) {
-        await set(renameSourceAtom, String(event.payload));
+        const name = String(event.payload);
+        await set(renameSourceAtom, (path) => createRenamedPathToExcludeExtensionName(path, name));
       }
       return;
     }
@@ -369,7 +403,7 @@ export const handleAppEvent = atom(
         break;
       }
       case AppEvent.ADD_EXCLAMATION_MARK: {
-        await set(renameAddExclamationMarkAtom);
+        await set(renameSourceAtom, createExclamationAddedPath);
         break;
       }
       case AppEvent.SEARCH_FILE_NAME: {
@@ -427,6 +461,7 @@ export const moveIndexAtom = atom(
       if (hideCursor) {
         set(isCursorVisibleAtom, false);
       }
+      set($viewingArchivePathAtom, dataSource.archivePath);
       set(viewingImageAtom, image);
     };
 
@@ -442,6 +477,7 @@ export const moveIndexAtom = atom(
     // 強制的に1枚のみを表示する場合
     if (forceSingle || singleOrDouble === "single" || index2 === undefined) {
       await set(updateImageDataAtom, [index1]);
+      if (get($openingSourceAtom) !== dataSource) return;
 
       const blob = dataSource.images.at(index1)?.source;
       if (blob) {
@@ -467,6 +503,7 @@ export const moveIndexAtom = atom(
     }
 
     await set(updateImageDataAtom, [index1, index2]);
+    if (get($openingSourceAtom) !== dataSource) return;
 
     // 1枚目と2枚目が両方とも縦長のときは、2枚とも表示する
     if (
@@ -673,24 +710,6 @@ const updateOpeningSourcePathAtom = atom(
 );
 
 /**
- * 現在開いているデータソースに対して、名前の先頭にエクスクラメーションマークを付与してリネームする
- */
-const renameAddExclamationMarkAtom = atom(null, async (get, set) => {
-  const path = get($openingSourcePathAtom);
-
-  // ファイルを開いていないときは何もしない
-  if (!path) {
-    return;
-  }
-
-  // ファイル名にエクスクラメーションマークを付与してリネーム
-  const newPath = await createExclamationAddedPath(path);
-  // リネームして、変更後のファイル名を開いていることにする
-  await rename(path, newPath);
-  await set(updateOpeningSourcePathAtom, newPath);
-});
-
-/**
  * データソースを開いているかどうかを取得する atom
  */
 export const isOpenSourceAtom = atom((get) => {
@@ -802,22 +821,30 @@ export const nextSourceNameWithoutExtensionAtom = atom((get) => {
  *
  * TODO: フォルダを開いているときにリネーム可能とする。現状、リネーム後の名前生成処理で拡張子がない場合が不正となるため、event.ts でリネーム不可としている。
  */
-const renameSourceAtom = atom(null, async (get, set, name: string) => {
-  const beforePath = get($openingSourcePathAtom);
+const renameSourceAtom = atom(
+  null,
+  async (get, set, getNewPath: (path: string) => Promise<string>) => {
+    const source = get($openingSourceAtom);
+    const archivePath = source?.archivePath;
+    const path = archivePath ? get(archivePath) : get($openingSourcePathAtom);
+    if (!path) return;
 
-  if (!beforePath) {
-    return;
-  }
+    const newPath = await getNewPath(path);
+    await rename(path, newPath);
 
-  const newPath = await createRenamedPathToExcludeExtensionName(
-    beforePath,
-    name,
-  );
-
-  // リネームして、変更後のファイル名を開いていることにする
-  await rename(beforePath, newPath);
-  await set(updateOpeningSourcePathAtom, newPath);
-});
+    const currentSource = get($openingSourceAtom);
+    const currentArchivePath = currentSource?.archivePath;
+    const isCurrentSource =
+      source === currentSource || (currentArchivePath && get(currentArchivePath) === path);
+    // リネーム中に開き直した場合も、同じファイルを参照するパスを更新する。
+    for (const target of [archivePath, currentArchivePath, get($viewingArchivePathAtom)]) {
+      if (target && get(target) === path) set(target, newPath);
+    }
+    if (isCurrentSource) {
+      await set(updateOpeningSourcePathAtom, newPath);
+    }
+  },
+);
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 // #region データ更新系
@@ -870,7 +897,7 @@ const lastOpenIndexAtom = atom(
  */
 const updateImageDataAtom = atom(
   null,
-  async (get, set, targets: (number | undefined)[]) => {
+  async (get, _set, targets: (number | undefined)[]) => {
     const source = get($openingSourceAtom);
     if (!source) {
       return;
@@ -888,7 +915,5 @@ const updateImageDataAtom = atom(
         source.images[n].source,
       );
     }
-
-    set($openingSourceAtom, source);
   },
 );

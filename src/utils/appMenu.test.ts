@@ -6,17 +6,21 @@ const state = await vi.hoisted(async () => {
   const { atom } = await import("jotai");
   const handleEvent = vi.fn();
   const openFile = vi.fn();
+  const revealInFinder = vi.fn();
   return {
     next: atom(false),
     prev: atom(false),
     open: atom(false),
     mode: atom<"single" | "double">("double"),
     recent: atom<string[]>([]),
+    canReveal: atom(false),
     cursor: atom(true),
     event: atom(null, (_get, _set, event: AppEvent) => handleEvent(event)),
     openFileAtom: atom(null, (_get, _set, path: string) => openFile(path)),
+    revealInFinderAtom: atom(null, () => revealInFinder()),
     handleEvent,
     openFile,
+    revealInFinder,
   };
 });
 
@@ -28,8 +32,10 @@ vi.mock("../atoms/app", () => ({
 }));
 vi.mock("../atoms/event", () => ({ handleEventAtom: state.event }));
 vi.mock("../atoms/source", () => ({
+  canRevealInFinderAtom: state.canReveal,
   recentSourcePathListAtom: state.recent,
   openFileAtom: state.openFileAtom,
+  revealInFinderAtom: state.revealInFinderAtom,
 }));
 
 const native = vi.hoisted(() => {
@@ -218,6 +224,22 @@ test("最近使った項目だけを差し替え、古い項目を解放する",
   );
   expect(find("/books/a.zip").close).toHaveBeenCalledTimes(1);
   expect(find("/books/b.zip").close).toHaveBeenCalledTimes(1);
+  expect(native.menu).toHaveBeenCalledTimes(1);
+});
+
+test("ファイルメニューの Finder 項目は対象の有無を反映する", async () => {
+  const store = await mount();
+  const reveal = find("Finderで開く");
+  expect(find("ファイル").children).toContain(reveal);
+  expect(reveal.enabled).toBe(false);
+
+  store.set(state.canReveal, true);
+  await vi.waitFor(() => expect(reveal.enabled).toBe(true));
+  reveal.options.action?.();
+  expect(state.revealInFinder).toHaveBeenCalledTimes(1);
+
+  store.set(state.canReveal, false);
+  await vi.waitFor(() => expect(reveal.enabled).toBe(false));
   expect(native.menu).toHaveBeenCalledTimes(1);
 });
 

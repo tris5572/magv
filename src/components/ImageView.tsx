@@ -8,6 +8,7 @@ import {
   viewingImageAtom,
 } from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
+import { canRevealInFinderAtom, revealInFinderAtom } from "../atoms/source";
 import { AppEvent } from "../types/event";
 import { SingleImageView } from "./SingleImageView";
 
@@ -113,8 +114,10 @@ function EmptyMessage() {
  */
 function useContextMenu() {
   const handleEvent = useSetAtom(handleEventAtom);
+  const revealInFinder = useSetAtom(revealInFinderAtom);
   const canMoveNext = useAtomValue(canMoveNextAtom);
   const canMovePrev = useAtomValue(canMovePrevAtom);
+  const canRevealInFinder = useAtomValue(canRevealInFinderAtom);
 
   // 有効/無効の切り替えに、前後ページの有無を反転して使用しているため、開いているかどうかも条件に含めている
   const menuPromise = Menu.new({
@@ -148,6 +151,16 @@ function useContextMenu() {
       {
         item: "Fullscreen",
         text: "フルスクリーン",
+      },
+      {
+        item: "Separator",
+      },
+      {
+        text: "Finderで開く",
+        enabled: canRevealInFinder,
+        action: () => {
+          void revealInFinder();
+        },
       },
     ],
   });

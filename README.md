@@ -18,7 +18,7 @@ macOS Sequoia のみで動作を確認しています。Windows ならほぼ間�
 
 今のところバイナリでの配布は行っていません。使う場合は自前でのビルドをお願いします。
 
-Rust と Node.js の開発環境をインストールし、リポジトリを clone してから `npm i` (または `pnpm i`) の後に `pnpm tauri build` でビルドされるはずです。
+Rust 1.92 以降、Node.js 22.13 以降の LTS、pnpm 11 以降を用意してください。リポジトリを clone したら、`pnpm install --frozen-lockfile` で依存ライブラリをインストールし、`pnpm tauri build` でビルドできます。pnpm での依存解決には、公開から1週間の待機期間が適用されます。
 
 ## 使い方・機能
 

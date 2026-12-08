@@ -23,7 +23,7 @@ tauri-plugin-opener = "2"
 tauri-plugin-fs = "2"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
-tauri-plugin-window-state = "~2.4.1"
+tauri-plugin-window-state = "~2.5.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

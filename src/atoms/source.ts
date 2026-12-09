@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exists, rename } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -35,6 +36,7 @@ import {
   stopSlideshowAtom,
   viewingImageAtom,
 } from "./app";
+import { archiveSortConfigAtom, type ArchiveSortKey } from "./archiveSorting";
 import { addLogMessageAtom, clearLogMessageAtom } from "./log";
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
@@ -43,6 +45,15 @@ import { addLogMessageAtom, clearLogMessageAtom } from "./log";
 
 type ArchiveFile = { path: string; identity: string | null };
 type OpenSource = DataSource & { archiveFile?: PrimitiveAtom<ArchiveFile> };
+type ArchiveSequence = { folder: string; paths: string[]; preserveOrder: boolean };
+type OpenFileOptions = { focusWindow?: boolean; archiveSequence?: ArchiveSequence };
+type LastArchiveMove = { from: string; to: string; identity: string };
+
+/** 振り分け後は、移動元での位置を保ったまま各ファイルの実パスを更新する。 */
+const $archiveSequenceAtom = atom<ArchiveSequence | undefined>();
+const $lastArchiveMoveAtom = atom<LastArchiveMove | undefined>();
+const $movingArchiveAtom = atom(false);
+const $sourcePathOperationsAtom = atom(0);
 
 /** 開いているデータソースを保持する atom */
 const $openingSourceAtom = atom<OpenSource | undefined>(undefined);
@@ -78,13 +89,20 @@ const $prevSourcePathAtom = atom<string | undefined>();
  */
 const $nextSourcePathAtom = atom<string | undefined>();
 
-/** 閲覧中のアーカイブを含むフォルダ、または画像を閲覧中のフォルダ。 */
+function archiveFolder(path: string) {
+  return path.slice(0, path.lastIndexOf("/")).replace(/\/+$/, "") || "/";
+}
+
+/** 振り分けの基準となるフォルダ、または画像を閲覧中のフォルダ。 */
 export const openingFolderPathAtom = atom((get) => {
   const path = get($openingSourcePathAtom);
   if (!path) return undefined;
 
-  const folder = get(appModeAtom) === "archive" ? path.slice(0, path.lastIndexOf("/")) : path;
-  return folder.replace(/\/+$/, "") || "/";
+  if (get(appModeAtom) === "archive") {
+    const sequence = get($archiveSequenceAtom);
+    return sequence?.preserveOrder ? sequence.folder : archiveFolder(path);
+  }
+  return path.replace(/\/+$/, "") || "/";
 });
 
 /**
@@ -239,14 +257,9 @@ export const revealInFinderAtom = atom(null, async (get, set) => {
  *
  * 過去に開いた履歴があれば最後に開いていたページを、そうでなければ最初のページを表示する
  */
-export const openFileAtom = atom(
+const loadSourceAtom = atom(
   null,
-  async (get, set, path: string | undefined, { focusWindow = true } = {}) => {
-    // パスがない場合は何もしない
-    if (!path) {
-      return;
-    }
-
+  async (get, set, path: string, { focusWindow = true, archiveSequence }: OpenFileOptions) => {
     const kind = await getPathKind(path);
     set(clearLogMessageAtom);
 
@@ -261,13 +274,17 @@ export const openFileAtom = atom(
         return;
       }
 
-      const fileList = await getFileList(path, "archive"); // 開くアーカイブと同じ階層にあるファイルのリスト
+      const fileList = archiveSequence?.paths ?? (await getFileList(path, "archive"));
       const source = {
         images: archive.images,
         siblings: fileList,
         archiveFile: atom<ArchiveFile>({ path, identity: archive.identity }),
       };
 
+      set(
+        $archiveSequenceAtom,
+        archiveSequence ?? { folder: archiveFolder(path), paths: fileList, preserveOrder: false },
+      );
       set($openingSourceAtom, source); // 初期化したデータを保持
       set(appModeAtom, "archive");
     } else {
@@ -289,6 +306,7 @@ export const openFileAtom = atom(
         parent != undefined ? await getFileList(parent, "directory") : [];
       const source = { images, siblings };
 
+      set($archiveSequenceAtom, undefined);
       set($openingSourceAtom, source); // 初期化したデータを保持
       set(appModeAtom, "image");
     }
@@ -354,6 +372,24 @@ export const openFileAtom = atom(
 
     // ページを表示
     await set(moveIndexAtom, { index });
+  },
+);
+
+const runSourcePathOperationAtom = atom(null, async (get, set, operation: () => Promise<void>) => {
+  if (get($movingArchiveAtom)) return;
+  set($sourcePathOperationsAtom, (count) => count + 1);
+  try {
+    await operation();
+  } finally {
+    set($sourcePathOperationsAtom, (count) => count - 1);
+  }
+});
+
+export const openFileAtom = atom(
+  null,
+  async (_get, set, path: string | undefined, options: OpenFileOptions = {}) => {
+    if (!path) return;
+    await set(runSourcePathOperationAtom, () => set(loadSourceAtom, path, options));
   },
 );
 
@@ -648,20 +684,26 @@ const updatePageAtom = atom(null, async (get, set) => {
 // #region データソース操作系
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
+const openSiblingSourceAtom = atom(null, async (get, set, path: string | undefined) => {
+  const sequence = get($archiveSequenceAtom);
+  await set(openFileAtom, path, {
+    focusWindow: false,
+    archiveSequence: sequence?.preserveOrder ? sequence : undefined,
+  });
+});
+
 /**
  * 次のデータソースを開く
  */
 const openNextSourceAtom = atom(null, async (get, set) => {
-  const path = get($nextSourcePathAtom);
-  await set(openFileAtom, path, { focusWindow: false });
+  await set(openSiblingSourceAtom, get($nextSourcePathAtom));
 });
 
 /**
  * 前のデータソースを開く
  */
 const openPrevSourceAtom = atom(null, async (get, set) => {
-  const path = get($prevSourcePathAtom);
-  await set(openFileAtom, path, { focusWindow: false });
+  await set(openSiblingSourceAtom, get($prevSourcePathAtom));
 });
 
 /**
@@ -676,7 +718,7 @@ const openRandomSourceAtom = atom(null, async (get, set) => {
   if (!dataSource || !currentPath) {
     return;
   }
-  const sourceList = dataSource?.siblings;
+  const sourceList = get($archiveSequenceAtom)?.paths ?? dataSource.siblings;
 
   // アーカイブファイルのリストから、現在開いているファイルを取り除く
   const list = sourceList.filter((path) => path !== currentPath);
@@ -693,7 +735,7 @@ const openRandomSourceAtom = atom(null, async (get, set) => {
     const index = Math.floor(Math.random() * list.length);
     const path = list[index];
     if (path !== currentPath && (await exists(path))) {
-      await set(openFileAtom, path, { focusWindow: false });
+      await set(openSiblingSourceAtom, path);
       return;
     }
   }
@@ -721,7 +763,7 @@ const updateOpeningSourcePathAtom = atom(
       // アーカイブのファイル名をウィンドウのタイトルに設定
       const archiveName = path.split("/").pop();
       if (archiveName) {
-        void getCurrentWindow().setTitle(archiveName);
+        void getCurrentWindow().setTitle(archiveName).catch(() => {});
       }
     } else {
       // ディレクトリ名をウィンドウのタイトルに設定
@@ -846,7 +888,7 @@ export const nextSourceNameWithoutExtensionAtom = atom((get) => {
  *
  * TODO: フォルダを開いているときにリネーム可能とする。現状、リネーム後の名前生成処理で拡張子がない場合が不正となるため、event.ts でリネーム不可としている。
  */
-const renameSourceAtom = atom(
+const renameSourcePathAtom = atom(
   null,
   async (get, set, getNewPath: (path: string) => Promise<string>) => {
     const source = get($openingSourceAtom);
@@ -857,21 +899,134 @@ const renameSourceAtom = atom(
     const newPath = await getNewPath(path);
     await rename(path, newPath);
 
-    const currentSource = get($openingSourceAtom);
-    const currentArchive = currentSource?.archiveFile;
-    const isCurrentSource =
-      source === currentSource || (currentArchive && get(currentArchive).path === path);
-    // リネーム中に開き直した場合も、同じファイルを参照するパスを更新する。
-    for (const target of [archiveFile, currentArchive, get($viewingArchiveFileAtom)]) {
-      if (!target) continue;
-      const file = get(target);
-      if (file.path === path) set(target, { ...file, path: newPath });
-    }
-    if (isCurrentSource) {
+    if (archiveFile) {
+      const lastMove = get($lastArchiveMoveAtom);
+      if (lastMove?.to === path) set($lastArchiveMoveAtom, { ...lastMove, to: newPath });
+      await set(replaceArchivePathAtom, path, newPath, { previousArchive: archiveFile });
+    } else if (source === get($openingSourceAtom)) {
       await set(updateOpeningSourcePathAtom, newPath);
     }
   },
 );
+
+const renameSourceAtom = atom(
+  null,
+  async (_get, set, getNewPath: (path: string) => Promise<string>) => {
+    await set(runSourcePathOperationAtom, () => set(renameSourcePathAtom, getNewPath));
+  },
+);
+
+/** 展開済みの画像と閲覧位置を維持し、ファイルを参照するパスだけを差し替える。 */
+const replaceArchivePathAtom = atom(
+  null,
+  async (
+    get,
+    set,
+    from: string,
+    to: string,
+    { previousArchive, identity }: { previousArchive?: PrimitiveAtom<ArchiveFile>; identity?: string },
+  ) => {
+    if (from === to) return;
+
+    const currentSource = get($openingSourceAtom);
+    const currentArchive = currentSource?.archiveFile;
+    const original = currentArchive ? get(currentArchive) : undefined;
+    const isCurrent = original?.path === from;
+    for (const target of [previousArchive, currentArchive, get($viewingArchiveFileAtom)]) {
+      if (!target) continue;
+      const file = get(target);
+      if (file.path === from) set(target, { path: to, identity: identity ?? file.identity });
+    }
+
+    const sequence = get($archiveSequenceAtom);
+    if (sequence?.paths.includes(from)) {
+      set($archiveSequenceAtom, {
+        ...sequence,
+        paths: sequence.paths.map((path) => (path === from ? to : path)),
+      });
+    }
+    if (get($prevSourcePathAtom) === from) set($prevSourcePathAtom, to);
+    if (get($nextSourcePathAtom) === from) set($nextSourcePathAtom, to);
+
+    const recent = get($recentSourcePathListAtom);
+    if (recent.includes(from)) {
+      set($recentSourcePathListAtom, [
+        ...new Set(recent.map((path) => (path === from ? to : path))),
+      ]);
+    }
+    const history = get($lastIndexArrayAtom);
+    const page = history.find(({ path }) => path === from);
+    const remainingHistory = history.filter(({ path }) => path !== from && path !== to);
+    set(
+      $lastIndexArrayAtom,
+      page ? [...remainingHistory, { path: to, index: page.index }] : remainingHistory,
+    );
+
+    const cache = get($archiveImageCacheAtom);
+    const cached =
+      currentSource && isCurrent
+        ? { images: currentSource.images, identity: original.identity }
+        : cache.get(from);
+    cache.delete(from);
+    cache.delete(to);
+    if (cached) cache.set(to, { ...cached, identity: identity ?? cached.identity });
+    const { [from]: _old, [to]: _new, ...pending } = get($archiveImageLoadingAtom);
+    set($archiveImageLoadingAtom, pending);
+
+    if (isCurrent) await set(updateOpeningSourcePathAtom, to);
+  },
+);
+
+export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveSortKey | "0") => {
+  if (get($movingArchiveAtom) || get($sourcePathOperationsAtom) > 0) return;
+
+  const source = get($openingSourceAtom);
+  const currentFile = source?.archiveFile && get(source.archiveFile);
+  const lastMove = get($lastArchiveMoveAtom);
+  const undo = key === "0";
+  const from = undo ? lastMove?.to : currentFile?.path;
+  if (!from) return;
+
+  let destination: string;
+  if (undo) {
+    if (!lastMove) return;
+    destination = lastMove.from;
+  } else {
+    const folder = get(openingFolderPathAtom);
+    const targetFolder = folder && get(archiveSortConfigAtom)[folder]?.[key];
+    if (!targetFolder) return;
+
+    destination = targetFolder.replace(/\/+$/, "") + from.slice(from.lastIndexOf("/"));
+  }
+
+  set($movingArchiveAtom, true);
+  set(clearLogMessageAtom);
+  try {
+    const expectedIdentity = undo ? lastMove?.identity : currentFile?.identity;
+    if (!expectedIdentity) throw new Error("閲覧時のアーカイブを確認できない。");
+    const [to, identity] = await invoke<[path: string, identity: string]>("move_archive", {
+      source: from,
+      destination,
+      addSuffix: !undo,
+      expectedIdentity,
+    });
+    set($lastArchiveMoveAtom, undo ? undefined : { from, to, identity });
+    const sequence = get($archiveSequenceAtom);
+    if (from === currentFile?.path && sequence && !sequence.preserveOrder) {
+      set($archiveSequenceAtom, { ...sequence, preserveOrder: true });
+    }
+    await set(replaceArchivePathAtom, from, to, { identity });
+    set(addLogMessageAtom, undo ? `移動を取り消した。\n${to}` : `移動した。\n${to}`);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    set(
+      addLogMessageAtom,
+      undo ? `移動を取り消せなかった。\n${reason}` : `移動できなかった。\n${reason}`,
+    );
+  } finally {
+    set($movingArchiveAtom, false);
+  }
+});
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 // #region データ更新系

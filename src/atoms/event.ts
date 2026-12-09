@@ -10,8 +10,9 @@ import {
   appModeAtom,
   pageDirectionAtom,
 } from "./app";
+import { ARCHIVE_SORT_KEYS } from "./archiveSorting";
 import { keyboardConfigAtom } from "./config";
-import { handleAppEvent } from "./source";
+import { archiveSortShortcutAtom, handleAppEvent } from "./source";
 
 /**
  * イベントを処理する atom
@@ -34,6 +35,13 @@ export const handleEventAtom = atom<
   const pageDirection = get(pageDirectionAtom);
 
   if (event instanceof KeyboardEvent) {
+    const sortKey = event.key === "0" ? "0" : ARCHIVE_SORT_KEYS.find((key) => key === event.key);
+    if (sortKey && !openingRenameView && canSortWithShortcut(event)) {
+      event.preventDefault();
+      await set(archiveSortShortcutAtom, sortKey);
+      return;
+    }
+
     const ev = convertKeyboardEvent(event, keyboardConfig, pageDirection);
     if (ev) {
       if (ev === AppEvent.OPEN_RENAME_VIEW && appMode === "archive") {
@@ -60,6 +68,16 @@ export const handleEventAtom = atom<
     await set(handleAppEvent, event);
   }
 });
+
+function canSortWithShortcut(event: KeyboardEvent): boolean {
+  if (event.repeat || event.isComposing || event.defaultPrevented) return false;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  const target = event.target;
+  return !(
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest("input, textarea, select"))
+  );
+}
 
 /**
  * キーボード操作をイベントへ変換する

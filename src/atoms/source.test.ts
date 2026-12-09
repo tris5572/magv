@@ -5,6 +5,7 @@ import { AppViewMode } from "../types/app";
 import type { ImageData } from "../types/data";
 import { AppEvent } from "../types/event";
 import { extractArchiveImages } from "../utils/archive";
+import { readArchiveIdentity } from "../utils/archiveMove";
 import {
   createExclamationAddedPath,
   createRenamedPathToExcludeExtensionName,
@@ -41,6 +42,7 @@ vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => nativeWindow 
 vi.mock("@tauri-apps/plugin-fs", () => ({ exists: vi.fn(async () => true), rename: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("../utils/archive", () => ({ extractArchiveImages: vi.fn() }));
+vi.mock("../utils/archiveMove", () => ({ readArchiveIdentity: vi.fn() }));
 vi.mock("../utils/files", () => ({
   createExclamationAddedPath: vi.fn(),
   createRenamedPathToExcludeExtensionName: vi.fn(),
@@ -63,6 +65,7 @@ beforeEach(() => {
   vi.mocked(getPathKind).mockResolvedValue("archive");
   vi.mocked(getFileList).mockImplementation(async (path) => [path]);
   vi.mocked(extractArchiveImages).mockImplementation(async () => makeImages());
+  vi.mocked(readArchiveIdentity).mockImplementation(async (path) => `identity:${path}`);
 });
 
 afterEach(() => vi.resetAllMocks());

@@ -2,11 +2,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exists, rename } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { atom, type PrimitiveAtom } from "jotai";
-import type { DataSource, ImageData, LastIndex } from "../types/data";
+import type { DataSource, LastIndex } from "../types/data";
 import { AppEvent } from "../types/event";
 import type { ViewImageMode } from "../types/image";
 import { extractArchiveImages } from "../utils/archive";
-import { ArchiveImageCache } from "../utils/archiveCache";
+import { ArchiveImageCache, type LoadedArchive } from "../utils/archiveCache";
+import { readArchiveIdentity } from "../utils/archiveMove";
 import {
   createExclamationAddedPath,
   createRenamedPathToExcludeExtensionName,
@@ -40,13 +41,14 @@ import { addLogMessageAtom, clearLogMessageAtom } from "./log";
 // #region 内部データ保持 atom
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-type OpenSource = DataSource & { archivePath?: PrimitiveAtom<string> };
+type ArchiveFile = { path: string; identity: string | null };
+type OpenSource = DataSource & { archiveFile?: PrimitiveAtom<ArchiveFile> };
 
 /** 開いているデータソースを保持する atom */
 const $openingSourceAtom = atom<OpenSource | undefined>(undefined);
 
 /** 表示中の画像が属するアーカイブのパスをリネーム後も参照できるようにする。 */
-const $viewingArchivePathAtom = atom<PrimitiveAtom<string> | undefined>();
+const $viewingArchiveFileAtom = atom<PrimitiveAtom<ArchiveFile> | undefined>();
 
 /**
  * 表示している画像ファイルのインデックスを保持する atom
@@ -111,7 +113,7 @@ const $archiveImageCacheAtom = atom(() => new ArchiveImageCache());
  * 先読みと通常表示で同じ展開処理を共有し、二重展開を防ぐ。
  */
 const $archiveImageLoadingAtom = atom<
-  Partial<Record<string, { promise: Promise<ImageData[] | undefined>; preload: boolean }>>
+  Partial<Record<string, { promise: Promise<LoadedArchive | undefined>; preload: boolean }>>
 >({});
 
 /**
@@ -130,9 +132,9 @@ const loadArchiveImagesAtom = atom(
   null,
   async (get, set, path: string, preload: boolean = false) => {
     const cache = get($archiveImageCacheAtom);
-    const cachedImages = cache.get(path);
-    if (cachedImages) {
-      return cachedImages;
+    const cached = cache.get(path);
+    if (cached && (await readArchiveIdentity(path)) === cached.identity) {
+      return cached;
     }
 
     const loadingMap = get($archiveImageLoadingAtom);
@@ -140,8 +142,8 @@ const loadArchiveImagesAtom = atom(
     if (loading) {
       // 先読みが対象外だった場合、通常表示では制限を切り替えて読み直す。
       try {
-        const images = await loading.promise;
-        if (images || preload || !loading.preload) return images;
+        const loaded = await loading.promise;
+        if (loaded || preload || !loading.preload) return loaded;
       } catch (error) {
         if (preload || !loading.preload) throw error;
       }
@@ -149,16 +151,26 @@ const loadArchiveImagesAtom = atom(
       if (retry && retry !== loading) return await retry.promise;
     }
 
-    const nextPromise = extractArchiveImages(path, { preload });
+    const nextPromise = (async () => {
+      const identity = await readArchiveIdentity(path);
+      const images = await extractArchiveImages(path, { preload });
+      if (!images) return undefined;
+      if (identity !== null && (await readArchiveIdentity(path)) !== identity) {
+        throw new Error("読み込み中にアーカイブが変更された。");
+      }
+      return { images, identity };
+    })();
     set($archiveImageLoadingAtom, {
       ...get($archiveImageLoadingAtom),
       [path]: { promise: nextPromise, preload },
     });
 
     try {
-      const images = await nextPromise;
-      if (images) cache.set(path, images);
-      return images;
+      const loaded = await nextPromise;
+      if (loaded && get($archiveImageLoadingAtom)[path]?.promise === nextPromise) {
+        cache.set(path, loaded);
+      }
+      return loaded;
     } finally {
       const currentLoadingMap = get($archiveImageLoadingAtom);
       if (currentLoadingMap[path]?.promise === nextPromise) {
@@ -199,8 +211,8 @@ const finderPathsAtom = atom((get) => {
   if (paths.length > 0) return paths;
 
   // アーカイブ内の画像には実ファイルのパスがないため、元のアーカイブを選択する。
-  const archivePath = get($viewingArchivePathAtom);
-  return archivePath ? [get(archivePath)] : [];
+  const archiveFile = get($viewingArchiveFileAtom);
+  return archiveFile ? [get(archiveFile).path] : [];
 });
 
 export const canRevealInFinderAtom = atom((get) => get(finderPathsAtom).length > 0);
@@ -239,18 +251,22 @@ export const openFileAtom = atom(
     set(clearLogMessageAtom);
 
     if (kind === "archive") {
-      let images: ImageData[];
+      let archive: LoadedArchive;
       try {
         const loaded = await set(loadArchiveImagesAtom, path);
-        if (!loaded?.length) throw new Error("表示可能な画像がない");
-        images = loaded;
+        if (!loaded?.images.length) throw new Error("表示可能な画像がない");
+        archive = loaded;
       } catch (error) {
         set(addLogMessageAtom, error instanceof Error ? error.message : String(error));
         return;
       }
 
       const fileList = await getFileList(path, "archive"); // 開くアーカイブと同じ階層にあるファイルのリスト
-      const source = { images, siblings: fileList, archivePath: atom(path) };
+      const source = {
+        images: archive.images,
+        siblings: fileList,
+        archiveFile: atom<ArchiveFile>({ path, identity: archive.identity }),
+      };
 
       set($openingSourceAtom, source); // 初期化したデータを保持
       set(appModeAtom, "archive");
@@ -470,7 +486,7 @@ export const moveIndexAtom = atom(
       if (hideCursor) {
         set(isCursorVisibleAtom, false);
       }
-      set($viewingArchivePathAtom, dataSource.archivePath);
+      set($viewingArchiveFileAtom, dataSource.archiveFile);
       set(viewingImageAtom, image);
     };
 
@@ -834,20 +850,22 @@ const renameSourceAtom = atom(
   null,
   async (get, set, getNewPath: (path: string) => Promise<string>) => {
     const source = get($openingSourceAtom);
-    const archivePath = source?.archivePath;
-    const path = archivePath ? get(archivePath) : get($openingSourcePathAtom);
+    const archiveFile = source?.archiveFile;
+    const path = archiveFile ? get(archiveFile).path : get($openingSourcePathAtom);
     if (!path) return;
 
     const newPath = await getNewPath(path);
     await rename(path, newPath);
 
     const currentSource = get($openingSourceAtom);
-    const currentArchivePath = currentSource?.archivePath;
+    const currentArchive = currentSource?.archiveFile;
     const isCurrentSource =
-      source === currentSource || (currentArchivePath && get(currentArchivePath) === path);
+      source === currentSource || (currentArchive && get(currentArchive).path === path);
     // リネーム中に開き直した場合も、同じファイルを参照するパスを更新する。
-    for (const target of [archivePath, currentArchivePath, get($viewingArchivePathAtom)]) {
-      if (target && get(target) === path) set(target, newPath);
+    for (const target of [archiveFile, currentArchive, get($viewingArchiveFileAtom)]) {
+      if (!target) continue;
+      const file = get(target);
+      if (file.path === path) set(target, { ...file, path: newPath });
     }
     if (isCurrentSource) {
       await set(updateOpeningSourcePathAtom, newPath);

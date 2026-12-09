@@ -58,8 +58,10 @@ export const cursorHideRequestAtom = atom<symbol | null>(null);
 /** カーソルを表示するかどうかを保持する atom */
 export const isCursorVisibleAtom = atom(
   (get) => get(cursorHideRequestAtom) === null,
-  (_get, set, visible: boolean) => {
-    set(cursorHideRequestAtom, visible ? null : Symbol());
+  (get, set, visible: boolean) => {
+    if (visible || get(appViewMode) === AppViewMode.Image) {
+      set(cursorHideRequestAtom, visible ? null : Symbol());
+    }
   },
 );
 

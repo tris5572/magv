@@ -1,6 +1,7 @@
 import { rename } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { createStore } from "jotai";
+import { AppViewMode } from "../types/app";
 import type { ImageData } from "../types/data";
 import { AppEvent } from "../types/event";
 import { extractArchiveImages } from "../utils/archive";
@@ -12,11 +13,13 @@ import {
 } from "../utils/files";
 import { getImageOrientation } from "../utils/utils";
 import {
+  appViewMode,
   cursorHideRequestAtom,
   isCursorVisibleAtom,
   singleOrDoubleAtom,
   viewingImageAtom,
 } from "./app";
+import { handleEventAtom } from "./event";
 import { logMessageAtom } from "./log";
 import {
   canRevealInFinderAtom,
@@ -24,6 +27,7 @@ import {
   imageListAtom,
   moveIndexAtom,
   openFileAtom,
+  openingFolderPathAtom,
   openingImageIndexAtom,
   recentSourcePathListAtom,
   revealInFinderAtom,
@@ -62,6 +66,15 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.resetAllMocks());
+
+test("アーカイブの振り分け元に、閲覧中のフォルダのパスを取得する", async () => {
+  const store = createStore();
+  expect(store.get(openingFolderPathAtom)).toBeUndefined();
+  await store.set(openFileAtom, "/books/series/a.zip");
+  expect(store.get(openingFolderPathAtom)).toBe("/books/series");
+  await store.set(openFileAtom, "/a.zip");
+  expect(store.get(openingFolderPathAtom)).toBe("/");
+});
 
 test("連結した全画像をページ送りし、外側のアーカイブ単位で閲覧位置を復元する", async () => {
   const store = createStore();
@@ -120,6 +133,24 @@ test("画像の準備中にカーソルが再表示されても、ページを�
 
   expect(visibleAtPageChange).toHaveReturnedWith(false);
   expect(store.get(openingImageIndexAtom)).toBe(1);
+});
+
+test("設定の表示中はページ送りを受け付けず、処理中だったページ更新もカーソルを隠さない", async () => {
+  const store = createStore();
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, "/settings-during-page-change.zip");
+  const orientation = Promise.withResolvers<"portrait">();
+  vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
+  const navigation = store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+  store.set(appViewMode, AppViewMode.Setting);
+  store.set(isCursorVisibleAtom, true);
+
+  orientation.resolve("portrait");
+  await navigation;
+  await expect(store.set(handleEventAtom, AppEvent.MOVE_NEXT_PAGE)).resolves.toBeUndefined();
+
+  expect(store.get(openingImageIndexAtom)).toBe(1);
+  expect(store.get(isCursorVisibleAtom)).toBe(true);
 });
 
 test("ウィンドウのフォーカス応答を待たずにページを表示する", async () => {

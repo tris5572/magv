@@ -1,0 +1,144 @@
+.archive-sort-settings {
+  inset: 0;
+  margin: auto;
+  width: min(68rem, calc(100% - 3.2rem));
+  max-height: calc(100% - 3.2rem);
+  overflow: hidden;
+  color-scheme: dark;
+  color: #eef2f2;
+  background: #161a1b;
+  border: 1px solid #3b4547;
+  border-radius: 1.2rem;
+  box-shadow: 0 1.2rem 4rem #0008;
+  font-size: 1.3rem;
+}
+
+.archive-sort-settings[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.archive-sort-settings::backdrop {
+  background: #000a;
+}
+
+.archive-sort-header,
+.archive-sort-content,
+.archive-sort-footer {
+  padding: 1.4rem 1.8rem;
+}
+
+.archive-sort-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #333c3e;
+}
+
+.archive-sort-header h1 {
+  font-size: 1.8rem;
+}
+
+.archive-sort-content {
+  min-inline-size: 0;
+  overflow: auto;
+  border: 0;
+}
+
+.archive-sort-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.archive-sort-source label {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+
+.archive-sort-settings h2 {
+  margin: 1.6rem 0 0.7rem;
+  font-size: inherit;
+}
+
+.archive-sort-settings button,
+.archive-sort-settings select {
+  min-width: 0;
+  color: inherit;
+  background: #242b2d;
+  border: 1px solid #465153;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  font: inherit;
+}
+
+.archive-sort-settings button {
+  white-space: nowrap;
+}
+
+.archive-sort-settings button:enabled:hover {
+  background: #343e40;
+}
+
+.archive-sort-settings button:disabled,
+.archive-sort-settings select:disabled {
+  opacity: 0.55;
+}
+
+.archive-sort-settings :focus-visible {
+  outline: 2px solid #83d2cd;
+  outline-offset: 1px;
+}
+
+.archive-sort-destinations {
+  display: grid;
+  padding: 0 0.8rem;
+  list-style: none;
+  border: 1px solid #333c3e;
+  border-radius: 0.7rem;
+  background: #111516;
+}
+
+.archive-sort-destinations li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.5rem 0;
+}
+
+.archive-sort-destinations li + li {
+  border-top: 1px solid #2a3335;
+}
+
+.archive-sort-destinations kbd {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  color: #b8e9e5;
+  background: #213032;
+  border: 1px solid #394e50;
+  border-radius: 0.4rem;
+}
+
+.archive-sort-destinations span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-sort-muted,
+.archive-sort-footer {
+  color: #aab8b9;
+}
+
+.archive-sort-footer {
+  border-top: 1px solid #333c3e;
+}
+
+.archive-sort-footer [role="alert"] {
+  color: #ffc2b9;
+}

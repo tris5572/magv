@@ -1,9 +1,11 @@
 import { createStore } from "jotai";
+import { AppViewMode } from "../types/app";
 import { AppEvent } from "../types/event";
 import { attachAppMenu } from "./appMenu";
 
 const state = await vi.hoisted(async () => {
   const { atom } = await import("jotai");
+  const { AppViewMode } = await import("../types/app");
   const handleEvent = vi.fn();
   const openFile = vi.fn();
   const revealInFinder = vi.fn();
@@ -15,6 +17,7 @@ const state = await vi.hoisted(async () => {
     recent: atom<string[]>([]),
     canReveal: atom(false),
     cursor: atom(true),
+    viewMode: atom<AppViewMode>(AppViewMode.Image),
     event: atom(null, (_get, _set, event: AppEvent) => handleEvent(event)),
     openFileAtom: atom(null, (_get, _set, path: string) => openFile(path)),
     revealInFinderAtom: atom(null, () => revealInFinder()),
@@ -25,9 +28,11 @@ const state = await vi.hoisted(async () => {
 });
 
 vi.mock("../atoms/app", () => ({
+  appViewMode: state.viewMode,
   canMoveNextAtom: state.next,
   canMovePrevAtom: state.prev,
   isOpenPageAtom: state.open,
+  isCursorVisibleAtom: state.cursor,
   singleOrDoubleAtom: state.mode,
 }));
 vi.mock("../atoms/event", () => ({ handleEventAtom: state.event }));
@@ -41,6 +46,7 @@ vi.mock("../atoms/source", () => ({
 const native = vi.hoisted(() => {
   type Options = {
     text?: string;
+    accelerator?: string;
     enabled?: boolean;
     checked?: boolean;
     items?: Item[];
@@ -133,6 +139,20 @@ async function mount(store = createStore()) {
   });
   return store;
 }
+
+test("アプリメニューから閲覧対象がない状態でも設定を開ける", async () => {
+  const store = await mount();
+  const settings = find("設定…");
+  expect(find("magv").children).toContain(settings);
+  expect(settings.enabled).toBe(true);
+  expect(settings.options.accelerator).toBe("CmdOrCtrl+,");
+  store.set(state.cursor, false);
+
+  settings.options.action?.();
+
+  expect(store.get(state.viewMode)).toBe(AppViewMode.Setting);
+  expect(store.get(state.cursor)).toBe(true);
+});
 
 test("前後移動の可否だけを更新し、メニュー全体を再生成しない", async () => {
   const store = await mount();

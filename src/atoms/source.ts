@@ -76,6 +76,15 @@ const $prevSourcePathAtom = atom<string | undefined>();
  */
 const $nextSourcePathAtom = atom<string | undefined>();
 
+/** 閲覧中のアーカイブを含むフォルダ、または画像を閲覧中のフォルダ。 */
+export const openingFolderPathAtom = atom((get) => {
+  const path = get($openingSourcePathAtom);
+  if (!path) return undefined;
+
+  const folder = get(appModeAtom) === "archive" ? path.slice(0, path.lastIndexOf("/")) : path;
+  return folder.replace(/\/+$/, "") || "/";
+});
+
 /**
  * 最近使ったデータソースのパス一覧を保持する atom
  *

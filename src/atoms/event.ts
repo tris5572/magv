@@ -1,8 +1,10 @@
 import { atom } from "jotai";
+import { AppViewMode } from "../types/app";
 import { type KeyboardConfig } from "../types/config";
 import { AppEvent } from "../types/event";
 import { getHorizontalSwitchEvent } from "../utils/event";
 import {
+  appViewMode,
   isOpeningRenameViewAtom,
   isMagnifierEnabledAtom,
   appModeAtom,
@@ -23,6 +25,8 @@ export const handleEventAtom = atom<
   [KeyboardEvent | MouseEvent | WheelEvent | AppEvent],
   void
 >(null, async (get, set, event) => {
+  if (get(appViewMode) === AppViewMode.Setting && event !== AppEvent.UPDATE_PAGE) return;
+
   const keyboardConfig = get(keyboardConfigAtom);
   const openingRenameView = get(isOpeningRenameViewAtom);
   const isMagnifierEnabled = get(isMagnifierEnabledAtom);

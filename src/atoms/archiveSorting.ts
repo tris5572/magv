@@ -3,8 +3,8 @@ import { atomWithLazy } from "jotai/utils";
 
 export const ARCHIVE_SORT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 export type ArchiveSortKey = (typeof ARCHIVE_SORT_KEYS)[number];
-type Destinations = Partial<Record<ArchiveSortKey, string>>;
-type ArchiveSortConfig = Partial<Record<string, Destinations>>;
+export type ArchiveSortDestinations = Partial<Record<ArchiveSortKey, string>>;
+type ArchiveSortConfig = Partial<Record<string, ArchiveSortDestinations>>;
 
 const STORAGE_KEY = "magv.archiveSorting.v1";
 
@@ -21,7 +21,7 @@ const storedConfigAtom = atomWithLazy((): ArchiveSortConfig => {
     for (const [folder, entries] of Object.entries(value)) {
       if (!folder.startsWith("/") || !isRecord(entries)) continue;
 
-      const destinations: Destinations = {};
+      const destinations: ArchiveSortDestinations = {};
       for (const key of ARCHIVE_SORT_KEYS) {
         const destination = entries[key];
         if (typeof destination === "string" && destination.startsWith("/")) {

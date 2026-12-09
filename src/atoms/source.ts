@@ -36,14 +36,18 @@ import {
   stopSlideshowAtom,
   viewingImageAtom,
 } from "./app";
-import { archiveSortConfigAtom, type ArchiveSortKey } from "./archiveSorting";
+import {
+  archiveSortConfigAtom,
+  type ArchiveSortDestinations,
+  type ArchiveSortKey,
+} from "./archiveSorting";
 import { addLogMessageAtom, clearLogMessageAtom } from "./log";
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 // #region 内部データ保持 atom
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-type ArchiveFile = { path: string; identity: string | null };
+type ArchiveFile = { path: string; identity: string | null; folder: string };
 type OpenSource = DataSource & { archiveFile?: PrimitiveAtom<ArchiveFile> };
 type ArchiveSequence = { folder: string; paths: string[]; preserveOrder: boolean };
 type OpenFileOptions = { focusWindow?: boolean; archiveSequence?: ArchiveSequence };
@@ -95,14 +99,21 @@ function archiveFolder(path: string) {
 
 /** 振り分けの基準となるフォルダ、または画像を閲覧中のフォルダ。 */
 export const openingFolderPathAtom = atom((get) => {
-  const path = get($openingSourcePathAtom);
-  if (!path) return undefined;
+  const archiveFile = get($openingSourceAtom)?.archiveFile;
+  if (archiveFile) return get(archiveFile).folder;
 
-  if (get(appModeAtom) === "archive") {
-    const sequence = get($archiveSequenceAtom);
-    return sequence?.preserveOrder ? sequence.folder : archiveFolder(path);
-  }
-  return path.replace(/\/+$/, "") || "/";
+  const path = get($openingSourcePathAtom);
+  return path ? path.replace(/\/+$/, "") || "/" : undefined;
+});
+
+const EMPTY_ARCHIVE_SORT_DESTINATIONS: ArchiveSortDestinations = {};
+
+/** 閲覧中のアーカイブに適用する割り当て。アーカイブを開いていないときは undefined。 */
+export const currentArchiveSortDestinationsAtom = atom((get) => {
+  const archiveFile = get($viewingArchiveFileAtom);
+  if (!archiveFile) return undefined;
+  const { folder } = get(archiveFile);
+  return get(archiveSortConfigAtom)[folder] ?? EMPTY_ARCHIVE_SORT_DESTINATIONS;
 });
 
 /**
@@ -275,15 +286,16 @@ const loadSourceAtom = atom(
       }
 
       const fileList = archiveSequence?.paths ?? (await getFileList(path, "archive"));
+      const folder = archiveSequence?.folder ?? archiveFolder(path);
       const source = {
         images: archive.images,
         siblings: fileList,
-        archiveFile: atom<ArchiveFile>({ path, identity: archive.identity }),
+        archiveFile: atom<ArchiveFile>({ path, identity: archive.identity, folder }),
       };
 
       set(
         $archiveSequenceAtom,
-        archiveSequence ?? { folder: archiveFolder(path), paths: fileList, preserveOrder: false },
+        archiveSequence ?? { folder, paths: fileList, preserveOrder: false },
       );
       set($openingSourceAtom, source); // 初期化したデータを保持
       set(appModeAtom, "archive");
@@ -932,13 +944,17 @@ const replaceArchivePathAtom = atom(
     const currentArchive = currentSource?.archiveFile;
     const original = currentArchive ? get(currentArchive) : undefined;
     const isCurrent = original?.path === from;
+    const sequence = get($archiveSequenceAtom);
     for (const target of [previousArchive, currentArchive, get($viewingArchiveFileAtom)]) {
       if (!target) continue;
       const file = get(target);
-      if (file.path === from) set(target, { path: to, identity: identity ?? file.identity });
+      if (file.path !== from) continue;
+      // 振り分け時と、元の並び順で閲覧中のリネームでは、元フォルダの割り当てを維持する。
+      const folder =
+        identity !== undefined || sequence?.preserveOrder ? file.folder : archiveFolder(to);
+      set(target, { path: to, identity: identity ?? file.identity, folder });
     }
 
-    const sequence = get($archiveSequenceAtom);
     if (sequence?.paths.includes(from)) {
       set($archiveSequenceAtom, {
         ...sequence,
@@ -981,9 +997,11 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
   if (get($movingArchiveAtom) || get($sourcePathOperationsAtom) > 0) return;
 
   const source = get($openingSourceAtom);
+  const undo = key === "0";
+  if (!undo && source?.archiveFile !== get($viewingArchiveFileAtom)) return;
+
   const currentFile = source?.archiveFile && get(source.archiveFile);
   const lastMove = get($lastArchiveMoveAtom);
-  const undo = key === "0";
   const from = undo ? lastMove?.to : currentFile?.path;
   if (!from) return;
 
@@ -992,8 +1010,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
     if (!lastMove) return;
     destination = lastMove.from;
   } else {
-    const folder = get(openingFolderPathAtom);
-    const targetFolder = folder && get(archiveSortConfigAtom)[folder]?.[key];
+    const targetFolder = get(currentArchiveSortDestinationsAtom)?.[key];
     if (!targetFolder) return;
 
     destination = targetFolder.replace(/\/+$/, "") + from.slice(from.lastIndexOf("/"));

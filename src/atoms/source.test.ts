@@ -28,6 +28,7 @@ import { logMessageAtom } from "./log";
 import {
   archiveSortShortcutAtom,
   canRevealInFinderAtom,
+  currentArchiveSortDestinationsAtom,
   handleAppEvent,
   imageListAtom,
   moveIndexAtom,
@@ -409,10 +410,37 @@ describe("アーカイブの振り分け", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  test("一覧の割り当ては閲覧元フォルダと設定の変更に追従する", async () => {
+    const store = createStore();
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortDestinationAtom, "/unrelated", "1", "/other");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toBeUndefined();
+
+    await store.set(openFileAtom, first);
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
+    store.set(setArchiveSortDestinationAtom, "/inbox", "9", "/last");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted", "9": "/last" });
+
+    const orientation = Promise.withResolvers<"portrait">();
+    vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
+    const opening = store.set(openFileAtom, "/unrelated/list.zip");
+    try {
+      await vi.waitFor(() => expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("list.zip"));
+      expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted", "9": "/last" });
+    } finally {
+      orientation.resolve("portrait");
+      await opening;
+    }
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/other" });
+    await store.set(openFileAtom, "/unassigned/list.zip");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({});
+  });
+
   test("移動前の順序とページを保持し、別のアーカイブからも直前の移動を取り消せる", async () => {
     const store = createStore();
     store.set(singleOrDoubleAtom, "single");
     store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortDestinationAtom, "/sorted", "1", "/another-folder");
     vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
     await store.set(openFileAtom, second);
     await store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
@@ -429,6 +457,7 @@ describe("アーカイブの振り分け", () => {
     expect(store.get(viewingImageAtom)).toBe(page);
     expect(store.get(openingImageIndexAtom)).toBe(1);
     expect(store.get(openingFolderPathAtom)).toBe("/inbox");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
     expect(store.get(logMessageAtom)).toContain(moved);
     expect(store.get(recentSourcePathListAtom)).toEqual([moved]);
     await store.set(revealInFinderAtom);

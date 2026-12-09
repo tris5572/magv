@@ -29,7 +29,7 @@ export function ImageView() {
   // 画像なし
   if (!viewingImage) {
     return (
-      <div onContextMenu={handleContextMenu}>
+      <div style={SINGLE_STYLE} onContextMenu={handleContextMenu}>
         <EmptyMessage />
       </div>
     );

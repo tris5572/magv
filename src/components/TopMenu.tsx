@@ -53,7 +53,7 @@ const MENU_WRAPPER_STYLE: CSSProperties = {
   position: "absolute",
   top: 0,
   left: 0,
-  width: "100dvw",
+  width: "100%",
   color: "hsl(180 10% 20%)",
 };
 
@@ -61,6 +61,7 @@ const MENU_WRAPPER_STYLE: CSSProperties = {
 const MENU_BODY_STYLE: CSSProperties = {
   display: "flex",
   flexDirection: "row",
+  flexWrap: "wrap",
   justifyContent: "center",
   gap: "8px",
 };

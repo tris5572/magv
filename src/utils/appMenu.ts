@@ -9,6 +9,7 @@ import {
   isOpenPageAtom,
   singleOrDoubleAtom,
 } from "../atoms/app";
+import { archiveSortSidebarVisibleAtom } from "../atoms/archiveSorting";
 import { handleEventAtom } from "../atoms/event";
 import {
   canRevealInFinderAtom,
@@ -60,6 +61,7 @@ export function attachAppMenu(store: Store) {
     isOpenPageAtom,
     canRevealInFinderAtom,
     singleOrDoubleAtom,
+    archiveSortSidebarVisibleAtom,
     recentSourcePathListAtom,
   ].map((target) => store.sub(target, requestUpdate));
 
@@ -103,6 +105,7 @@ async function createAppMenu(
   let isOpenPage = store.get(isOpenPageAtom);
   let canRevealInFinder = store.get(canRevealInFinderAtom);
   let singleOrDouble = store.get(singleOrDoubleAtom);
+  let sidebarVisible = store.get(archiveSortSidebarVisibleAtom);
   let checkRevision = 0;
   let appliedCheckRevision = 0;
   let recentPaths: string[] | undefined;
@@ -273,7 +276,18 @@ async function createAppMenu(
       action: () => selectMode("double"),
     }),
   );
-  const view = await own(Submenu.new({ text: "表示", items: [single, double] }));
+  const archiveSortSidebar = await own(
+    CheckMenuItem.new({
+      text: "振り分け先一覧",
+      checked: sidebarVisible,
+      action: () => {
+        store.set(archiveSortSidebarVisibleAtom, !store.get(archiveSortSidebarVisibleAtom));
+      },
+    }),
+  );
+  const view = await own(
+    Submenu.new({ text: "表示", items: [single, double, separator, archiveSortSidebar] }),
+  );
 
   const nextItems: MenuItem[] = [];
   const prevItems: MenuItem[] = [];
@@ -368,6 +382,11 @@ async function createAppMenu(
         await double.setChecked(mode === "double");
         singleOrDouble = mode;
         appliedCheckRevision = revision;
+      }
+      const showSidebar = store.get(archiveSortSidebarVisibleAtom);
+      if (sidebarVisible !== showSidebar) {
+        await archiveSortSidebar.setChecked(showSidebar);
+        sidebarVisible = showSidebar;
       }
       const paths = store.get(recentSourcePathListAtom);
       if (recentPaths !== paths) {

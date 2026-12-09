@@ -14,6 +14,7 @@ import { useAppMenu } from "../hooks/menu";
 import { AppViewMode } from "../types/app";
 import { shouldShowCursorOnMouseMove } from "../utils/event";
 import { ArchiveSortSettings } from "./ArchiveSortSettings";
+import { ArchiveSortSidebar } from "./ArchiveSortSidebar";
 import { ImageView } from "./ImageView";
 import { Indicator } from "./Indicator";
 import { Log } from "./Log";
@@ -24,7 +25,18 @@ const APP_STYLE: CSSProperties = {
   height: "100dvh",
   width: "100dvw",
   display: "grid",
-  gridTemplateRows: "1fr 32px",
+  gridTemplateRows: "minmax(0, 1fr) 32px",
+};
+
+const VIEWER_STYLE: CSSProperties = {
+  display: "flex",
+  minHeight: 0,
+};
+
+const PAGE_AREA_STYLE: CSSProperties = {
+  position: "relative",
+  flex: 1,
+  minWidth: 0,
 };
 
 let nativeCursorUpdate = Promise.resolve();
@@ -58,14 +70,19 @@ export function App() {
 
   return (
     <main style={APP_STYLE}>
-      <ImageView />
-      <TopMenu />
+      <div style={VIEWER_STYLE}>
+        <ArchiveSortSidebar />
+        <div style={PAGE_AREA_STYLE}>
+          <ImageView />
+          <TopMenu />
+          {
+            // 表示時にテキストボックスへフォーカスを当てるために、外部で表示/非表示を切り替えている
+            isOpeningRenameView && <RenameBox />
+          }
+          <Log />
+        </div>
+      </div>
       <Indicator />
-      {
-        // 表示時にテキストボックスへフォーカスを当てるために、外部で表示/非表示を切り替えている
-        isOpeningRenameView && <RenameBox />
-      }
-      <Log />
       <ArchiveSortSettings />
     </main>
   );

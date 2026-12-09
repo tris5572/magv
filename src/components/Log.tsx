@@ -2,10 +2,10 @@ import { useAtomValue } from "jotai";
 import { logMessageAtom } from "../atoms/log";
 
 const WRAPPER_STYLE: React.CSSProperties = {
-  position: "fixed",
-  bottom: "32px",
+  position: "absolute",
+  bottom: 0,
   left: 0,
-  maxWidth: "30rem",
+  maxWidth: "min(30rem, 100%)",
   overflowWrap: "anywhere",
   backgroundColor: "rgba(128, 128, 128, 0.5)",
   color: "white",

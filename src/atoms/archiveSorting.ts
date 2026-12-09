@@ -1,0 +1,55 @@
+import { atom } from "jotai";
+import { atomWithLazy } from "jotai/utils";
+
+export const ARCHIVE_SORT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+export type ArchiveSortKey = (typeof ARCHIVE_SORT_KEYS)[number];
+type Destinations = Partial<Record<ArchiveSortKey, string>>;
+type ArchiveSortConfig = Partial<Record<string, Destinations>>;
+
+const STORAGE_KEY = "magv.archiveSorting.v1";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const storedConfigAtom = atomWithLazy((): ArchiveSortConfig => {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}");
+    if (!isRecord(value)) return {};
+
+    const config: ArchiveSortConfig = {};
+    for (const [folder, entries] of Object.entries(value)) {
+      if (!folder.startsWith("/") || !isRecord(entries)) continue;
+
+      const destinations: Destinations = {};
+      for (const key of ARCHIVE_SORT_KEYS) {
+        const destination = entries[key];
+        if (typeof destination === "string" && destination.startsWith("/")) {
+          destinations[key] = destination;
+        }
+      }
+      if (Object.keys(destinations).length > 0) config[folder] = destinations;
+    }
+    return config;
+  } catch {
+    return {};
+  }
+});
+
+export const archiveSortConfigAtom = atom((get) => get(storedConfigAtom));
+
+export const setArchiveSortDestinationAtom = atom(
+  null,
+  (get, set, folder: string, key: ArchiveSortKey, destination: string | undefined) => {
+    const config = { ...get(storedConfigAtom) };
+    const destinations = { ...config[folder] };
+    if (destination === undefined) delete destinations[key];
+    else destinations[key] = destination;
+
+    if (Object.keys(destinations).length === 0) delete config[folder];
+    else config[folder] = destinations;
+
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    set(storedConfigAtom, config);
+  },
+);

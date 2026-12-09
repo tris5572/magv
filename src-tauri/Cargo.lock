@@ -1994,6 +1994,7 @@ name = "magv"
 version = "0.10.0"
 dependencies = [
  "block2",
+ "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -2002,6 +2003,7 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-opener",
  "tauri-plugin-window-state",
+ "tempfile",
 ]
 
 [[package]]

@@ -1,8 +1,10 @@
 import { createStore } from "jotai";
 import {
   archiveSortConfigAtom,
+  archiveSortErrorAtom,
   archiveSortListVisibleAtom,
   setArchiveSortDestinationAtom,
+  setArchiveSortErrorAtom,
 } from "./archiveSorting";
 
 let store: ReturnType<typeof createStore>;
@@ -22,6 +24,23 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+test("振り分けのエラーは直近の発生から5秒で消える", () => {
+  vi.useFakeTimers();
+  try {
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
+    store.set(setArchiveSortErrorAtom, "移動できなかった。");
+    vi.advanceTimersByTime(4_000);
+    store.set(setArchiveSortErrorAtom, "移動できなかった。");
+
+    vi.advanceTimersByTime(4_999);
+    expect(store.get(archiveSortErrorAtom)).toBe("移動できなかった。");
+    vi.advanceTimersByTime(1);
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test("振り分け先一覧の表示と非表示を次回起動時に復元する", () => {
   expect(store.get(archiveSortListVisibleAtom)).toBe(false);

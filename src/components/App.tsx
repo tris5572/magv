@@ -14,6 +14,7 @@ import { useAppMenu } from "../hooks/menu";
 import { AppViewMode } from "../types/app";
 import { shouldShowCursorOnMouseMove } from "../utils/event";
 import { ArchiveSortBar } from "./ArchiveSortBar";
+import { ArchiveSortError } from "./ArchiveSortError";
 import { ArchiveSortSettings } from "./ArchiveSortSettings";
 import { ImageView } from "./ImageView";
 import { Indicator } from "./Indicator";
@@ -84,6 +85,7 @@ export function App() {
         </div>
       </div>
       <Indicator />
+      <ArchiveSortError />
       <ArchiveSortSettings />
     </main>
   );

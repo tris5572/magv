@@ -40,6 +40,25 @@ const storedConfigAtom = atomWithLazy((): ArchiveSortConfig => {
 
 export const archiveSortConfigAtom = atom((get) => get(storedConfigAtom));
 
+const ARCHIVE_SORT_ERROR_DURATION_MS = 5_000;
+const storedSortErrorAtom = atom<{ message: string; timeout: ReturnType<typeof setTimeout> }>();
+
+export const archiveSortErrorAtom = atom((get) => get(storedSortErrorAtom)?.message);
+
+export const setArchiveSortErrorAtom = atom(null, (get, set, message: string | undefined) => {
+  clearTimeout(get(storedSortErrorAtom)?.timeout);
+  if (message === undefined) {
+    set(storedSortErrorAtom, undefined);
+    return;
+  }
+
+  const timeout = setTimeout(
+    () => set(storedSortErrorAtom, undefined),
+    ARCHIVE_SORT_ERROR_DURATION_MS,
+  );
+  set(storedSortErrorAtom, { message, timeout });
+});
+
 const storedListVisibilityAtom = atomWithLazy(() => {
   try {
     return window.localStorage.getItem(LIST_VISIBILITY_STORAGE_KEY) === "true";

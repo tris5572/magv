@@ -38,6 +38,7 @@ import {
 } from "./app";
 import {
   archiveSortConfigAtom,
+  setArchiveSortErrorAtom,
   type ArchiveSortDestinations,
   type ArchiveSortKey,
 } from "./archiveSorting";
@@ -270,7 +271,15 @@ export const revealInFinderAtom = atom(null, async (get, set) => {
  */
 const loadSourceAtom = atom(
   null,
-  async (get, set, path: string, { focusWindow = true, archiveSequence }: OpenFileOptions) => {
+  async (
+    get,
+    set,
+    path: string,
+    { focusWindow = true, archiveSequence }: OpenFileOptions,
+    reportArchiveError: (error: unknown) => void = (error) => {
+      set(addLogMessageAtom, error instanceof Error ? error.message : String(error));
+    },
+  ) => {
     const kind = await getPathKind(path);
 
     if (kind === "archive") {
@@ -280,7 +289,7 @@ const loadSourceAtom = atom(
         if (!loaded?.images.length) throw new Error("表示可能な画像がない");
         archive = loaded;
       } catch (error) {
-        set(addLogMessageAtom, error instanceof Error ? error.message : String(error));
+        reportArchiveError(error);
         return;
       }
 
@@ -1020,6 +1029,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
 
   set($movingArchiveAtom, true);
   set(clearLogMessageAtom);
+  set(setArchiveSortErrorAtom, undefined);
   try {
     const expectedIdentity = undo ? lastMove?.identity : currentFile?.identity;
     if (!expectedIdentity) throw new Error("閲覧時のアーカイブを確認できない。");
@@ -1035,7 +1045,6 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
       set($archiveSequenceAtom, { ...sequence, preserveOrder: true });
     }
     await set(replaceArchivePathAtom, from, to, { identity });
-    set(addLogMessageAtom, undo ? `移動を取り消した。\n${to}` : `移動した。\n${to}`);
 
     if (undo || !sequence) return;
     const index = sequence.paths.indexOf(from);
@@ -1045,17 +1054,20 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
       .find((path) => archiveFolder(path) === sequence.folder);
     if (!nextPath) return;
 
-    await set(loadSourceAtom, nextPath, {
-      focusWindow: false,
-      archiveSequence: get($archiveSequenceAtom),
-    }).catch((error: unknown) => {
+    const reportNextArchiveError = (error: unknown) => {
       const reason = error instanceof Error ? error.message : String(error);
-      set(addLogMessageAtom, `次のアーカイブを開けなかった。\n${reason}`);
-    });
+      set(setArchiveSortErrorAtom, `次のアーカイブを開けなかった。\n${reason}`);
+    };
+    await set(
+      loadSourceAtom,
+      nextPath,
+      { focusWindow: false, archiveSequence: get($archiveSequenceAtom) },
+      reportNextArchiveError,
+    ).catch(reportNextArchiveError);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     set(
-      addLogMessageAtom,
+      setArchiveSortErrorAtom,
       undo ? `移動を取り消せなかった。\n${reason}` : `移動できなかった。\n${reason}`,
     );
   } finally {

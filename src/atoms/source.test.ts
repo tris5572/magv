@@ -22,7 +22,7 @@ import {
   singleOrDoubleAtom,
   viewingImageAtom,
 } from "./app";
-import { setArchiveSortDestinationAtom } from "./archiveSorting";
+import { archiveSortErrorAtom, setArchiveSortDestinationAtom } from "./archiveSorting";
 import { handleEventAtom } from "./event";
 import { logMessageAtom } from "./log";
 import {
@@ -459,7 +459,8 @@ describe("アーカイブの振り分け", () => {
     expect(store.get(openingImageIndexAtom)).toBe(0);
     expect(store.get(openingFolderPathAtom)).toBe("/inbox");
     expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
-    expect(store.get(logMessageAtom)).toContain(moved);
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
     expect(store.get(recentSourcePathListAtom)).toEqual([third, moved]);
 
     vi.mocked(getFileList).mockResolvedValue([first, third]);
@@ -474,6 +475,8 @@ describe("アーカイブの振り分け", () => {
 
     vi.mocked(invoke).mockResolvedValueOnce([second, "id"]);
     await store.set(archiveSortShortcutAtom, "0");
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
     expect(invoke).toHaveBeenLastCalledWith("move_archive", {
       source: moved,
       destination: second,
@@ -514,10 +517,11 @@ describe("アーカイブの振り分け", () => {
       ["move_archive", expect.objectContaining({ source: third })],
     ]);
     expect(store.get(viewingImageAtom)).toBe(lastPage);
-    expect(store.get(logMessageAtom)).toContain("/sorted/3.zip");
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
   });
 
-  test("次のアーカイブを開けない場合も、移動結果を表示して取り消せる", async () => {
+  test("次のアーカイブを開けない場合はエラーを通知し、移動は取り消せる", async () => {
     const store = createStore();
     store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
     vi.mocked(extractArchiveImages).mockImplementation(async (path) => {
@@ -531,7 +535,10 @@ describe("アーカイブの振り分け", () => {
     await store.set(archiveSortShortcutAtom, "1");
 
     expect(store.get(viewingImageAtom)).toBe(page);
-    expect(store.get(logMessageAtom)).toBe(`移動した。\n${moved}\n破損したアーカイブ\n`);
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBe(
+      "次のアーカイブを開けなかった。\n破損したアーカイブ",
+    );
     await store.set(archiveSortShortcutAtom, "0");
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
   });
@@ -557,12 +564,16 @@ describe("アーカイブの振り分け", () => {
 
     vi.mocked(invoke).mockRejectedValueOnce("復元先に同名の項目がある");
     await store.set(archiveSortShortcutAtom, "0");
-    expect(store.get(logMessageAtom)).toContain("移動を取り消せなかった");
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBe(
+      "移動を取り消せなかった。\n復元先に同名の項目がある",
+    );
     await store.set(revealInFinderAtom);
     expect(revealItemInDir).toHaveBeenLastCalledWith([destination]);
 
     vi.mocked(invoke).mockResolvedValueOnce([source, "id"]);
     await store.set(archiveSortShortcutAtom, "0");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
     await store.set(revealInFinderAtom);
     expect(revealItemInDir).toHaveBeenLastCalledWith([source]);
     expect(invoke).toHaveBeenCalledTimes(3);
@@ -581,7 +592,10 @@ describe("アーカイブの振り分け", () => {
       "move_archive",
       expect.objectContaining({ source: path, expectedIdentity: `identity:${path}` }),
     );
-    expect(store.get(logMessageAtom)).toContain("移動できなかった");
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBe(
+      "移動できなかった。\n閲覧時から移動元のファイルが変更されている",
+    );
 
     await store.set(openFileAtom, path);
     expect(extractArchiveImages).toHaveBeenCalledTimes(2);

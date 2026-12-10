@@ -13,8 +13,8 @@ import { openFileAtom } from "../atoms/source";
 import { useAppMenu } from "../hooks/menu";
 import { AppViewMode } from "../types/app";
 import { shouldShowCursorOnMouseMove } from "../utils/event";
+import { ArchiveSortBar } from "./ArchiveSortBar";
 import { ArchiveSortSettings } from "./ArchiveSortSettings";
-import { ArchiveSortSidebar } from "./ArchiveSortSidebar";
 import { ImageView } from "./ImageView";
 import { Indicator } from "./Indicator";
 import { Log } from "./Log";
@@ -30,13 +30,14 @@ const APP_STYLE: CSSProperties = {
 
 const VIEWER_STYLE: CSSProperties = {
   display: "flex",
+  flexDirection: "column",
   minHeight: 0,
 };
 
 const PAGE_AREA_STYLE: CSSProperties = {
   position: "relative",
   flex: 1,
-  minWidth: 0,
+  minHeight: 0,
 };
 
 let nativeCursorUpdate = Promise.resolve();
@@ -71,7 +72,7 @@ export function App() {
   return (
     <main style={APP_STYLE}>
       <div style={VIEWER_STYLE}>
-        <ArchiveSortSidebar />
+        <ArchiveSortBar />
         <div style={PAGE_AREA_STYLE}>
           <ImageView />
           <TopMenu />

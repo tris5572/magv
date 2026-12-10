@@ -1,0 +1,50 @@
+.archive-sort-bar {
+  flex: none;
+  min-width: 0;
+  padding: 0.5rem 0.4rem;
+  background: #161a1b;
+  color: #eef2f2;
+  border-bottom: 1px solid #333c3e;
+}
+
+.archive-sort-bar dl {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+.archive-sort-bar dl > div {
+  min-width: 0;
+  padding: 0 0.3rem;
+  text-align: center;
+}
+
+.archive-sort-bar dl > div + div {
+  border-left: 1px solid #333c3e;
+}
+
+.archive-sort-bar kbd {
+  display: inline-grid;
+  place-items: center;
+  width: 1.8rem;
+  max-width: 100%;
+  height: 1.8rem;
+  color: #b8e9e5;
+  background: #213032;
+  border: 1px solid #394e50;
+  border-radius: 0.4rem;
+  font-size: 1.2rem;
+}
+
+.archive-sort-bar dd {
+  margin-top: 0.3rem;
+  max-height: 1.4em;
+  overflow: hidden;
+  font-size: 1.2rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.archive-sort-bar dl > div:not([title]) dd {
+  color: #aab8b9;
+}

@@ -272,7 +272,6 @@ const loadSourceAtom = atom(
   null,
   async (get, set, path: string, { focusWindow = true, archiveSequence }: OpenFileOptions) => {
     const kind = await getPathKind(path);
-    set(clearLogMessageAtom);
 
     if (kind === "archive") {
       let archive: LoadedArchive;
@@ -401,7 +400,10 @@ export const openFileAtom = atom(
   null,
   async (_get, set, path: string | undefined, options: OpenFileOptions = {}) => {
     if (!path) return;
-    await set(runSourcePathOperationAtom, () => set(loadSourceAtom, path, options));
+    await set(runSourcePathOperationAtom, () => {
+      set(clearLogMessageAtom);
+      return set(loadSourceAtom, path, options);
+    });
   },
 );
 
@@ -1034,6 +1036,22 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
     }
     await set(replaceArchivePathAtom, from, to, { identity });
     set(addLogMessageAtom, undo ? `移動を取り消した。\n${to}` : `移動した。\n${to}`);
+
+    if (undo || !sequence) return;
+    const index = sequence.paths.indexOf(from);
+    if (index === -1) return;
+    const nextPath = sequence.paths
+      .slice(index + 1)
+      .find((path) => archiveFolder(path) === sequence.folder);
+    if (!nextPath) return;
+
+    await set(loadSourceAtom, nextPath, {
+      focusWindow: false,
+      archiveSequence: get($archiveSequenceAtom),
+    }).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error);
+      set(addLogMessageAtom, `次のアーカイブを開けなかった。\n${reason}`);
+    });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     set(

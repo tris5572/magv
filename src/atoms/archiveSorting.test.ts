@@ -1,7 +1,7 @@
 import { createStore } from "jotai";
 import {
   archiveSortConfigAtom,
-  archiveSortSidebarVisibleAtom,
+  archiveSortListVisibleAtom,
   setArchiveSortDestinationAtom,
 } from "./archiveSorting";
 
@@ -24,11 +24,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 test("振り分け先一覧の表示と非表示を次回起動時に復元する", () => {
-  expect(store.get(archiveSortSidebarVisibleAtom)).toBe(false);
-  store.set(archiveSortSidebarVisibleAtom, true);
-  expect(createStore().get(archiveSortSidebarVisibleAtom)).toBe(true);
-  store.set(archiveSortSidebarVisibleAtom, false);
-  expect(createStore().get(archiveSortSidebarVisibleAtom)).toBe(false);
+  expect(store.get(archiveSortListVisibleAtom)).toBe(false);
+  store.set(archiveSortListVisibleAtom, true);
+  expect(createStore().get(archiveSortListVisibleAtom)).toBe(true);
+  store.set(archiveSortListVisibleAtom, false);
+  expect(createStore().get(archiveSortListVisibleAtom)).toBe(false);
 });
 
 test("同じキーにフォルダごとの移動先を保存し、設定を読み直せる", () => {

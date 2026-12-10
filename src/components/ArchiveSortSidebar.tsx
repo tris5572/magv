@@ -1,12 +1,12 @@
 import { useAtomValue } from "jotai";
-import { ARCHIVE_SORT_KEYS, archiveSortSidebarVisibleAtom } from "../atoms/archiveSorting";
+import { ARCHIVE_SORT_KEYS, archiveSortListVisibleAtom } from "../atoms/archiveSorting";
 import { currentArchiveSortDestinationsAtom } from "../atoms/source";
 import "./ArchiveSortSidebar.css";
 
 const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
 
 export function ArchiveSortSidebar() {
-  const visible = useAtomValue(archiveSortSidebarVisibleAtom);
+  const visible = useAtomValue(archiveSortListVisibleAtom);
   return visible ? <ArchiveSortDestinationList /> : null;
 }
 

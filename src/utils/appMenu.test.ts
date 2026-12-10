@@ -14,7 +14,7 @@ const state = await vi.hoisted(async () => {
     prev: atom(false),
     open: atom(false),
     mode: atom<"single" | "double">("double"),
-    sidebarVisible: atom(false),
+    sortListVisible: atom(false),
     recent: atom<string[]>([]),
     canReveal: atom(false),
     cursor: atom(true),
@@ -37,7 +37,7 @@ vi.mock("../atoms/app", () => ({
   singleOrDoubleAtom: state.mode,
 }));
 vi.mock("../atoms/event", () => ({ handleEventAtom: state.event }));
-vi.mock("../atoms/archiveSorting", () => ({ archiveSortSidebarVisibleAtom: state.sidebarVisible }));
+vi.mock("../atoms/archiveSorting", () => ({ archiveSortListVisibleAtom: state.sortListVisible }));
 vi.mock("../atoms/source", () => ({
   canRevealInFinderAtom: state.canReveal,
   recentSourcePathListAtom: state.recent,
@@ -158,19 +158,19 @@ test("アプリメニューから閲覧対象がない状態でも設定を開�
 
 test("表示メニューで振り分け先一覧を切り替え、チェックを同期する", async () => {
   const store = createStore();
-  store.set(state.sidebarVisible, true);
+  store.set(state.sortListVisible, true);
   await mount(store);
-  const sidebar = find("振り分け先一覧");
-  expect(find("表示").children).toContain(sidebar);
-  expect(sidebar.enabled).toBe(true);
-  expect(sidebar.checked).toBe(true);
+  const sortList = find("振り分け先一覧");
+  expect(find("表示").children).toContain(sortList);
+  expect(sortList.enabled).toBe(true);
+  expect(sortList.checked).toBe(true);
 
-  sidebar.options.action?.();
-  expect(store.get(state.sidebarVisible)).toBe(false);
-  await vi.waitFor(() => expect(sidebar.checked).toBe(false));
-  sidebar.options.action?.();
-  expect(store.get(state.sidebarVisible)).toBe(true);
-  await vi.waitFor(() => expect(sidebar.checked).toBe(true));
+  sortList.options.action?.();
+  expect(store.get(state.sortListVisible)).toBe(false);
+  await vi.waitFor(() => expect(sortList.checked).toBe(false));
+  sortList.options.action?.();
+  expect(store.get(state.sortListVisible)).toBe(true);
+  await vi.waitFor(() => expect(sortList.checked).toBe(true));
   expect(native.menu).toHaveBeenCalledTimes(1);
 });
 

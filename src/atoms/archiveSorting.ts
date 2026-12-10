@@ -7,7 +7,8 @@ export type ArchiveSortDestinations = Partial<Record<ArchiveSortKey, string>>;
 type ArchiveSortConfig = Partial<Record<string, ArchiveSortDestinations>>;
 
 const STORAGE_KEY = "magv.archiveSorting.v1";
-const SIDEBAR_STORAGE_KEY = "magv.archiveSortSidebar";
+// 既存の表示設定を引き継ぐ。
+const LIST_VISIBILITY_STORAGE_KEY = "magv.archiveSortSidebar";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -39,20 +40,20 @@ const storedConfigAtom = atomWithLazy((): ArchiveSortConfig => {
 
 export const archiveSortConfigAtom = atom((get) => get(storedConfigAtom));
 
-const storedSidebarVisibilityAtom = atomWithLazy(() => {
+const storedListVisibilityAtom = atomWithLazy(() => {
   try {
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+    return window.localStorage.getItem(LIST_VISIBILITY_STORAGE_KEY) === "true";
   } catch {
     return false;
   }
 });
 
-export const archiveSortSidebarVisibleAtom = atom(
-  (get) => get(storedSidebarVisibilityAtom),
+export const archiveSortListVisibleAtom = atom(
+  (get) => get(storedListVisibilityAtom),
   (_get, set, visible: boolean) => {
-    set(storedSidebarVisibilityAtom, visible);
+    set(storedListVisibilityAtom, visible);
     try {
-      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(visible));
+      window.localStorage.setItem(LIST_VISIBILITY_STORAGE_KEY, String(visible));
     } catch (error) {
       console.warn("振り分け先一覧の表示設定を保存できなかった", error);
     }

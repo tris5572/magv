@@ -9,7 +9,7 @@ import {
   isOpenPageAtom,
   singleOrDoubleAtom,
 } from "../atoms/app";
-import { archiveSortSidebarVisibleAtom } from "../atoms/archiveSorting";
+import { archiveSortListVisibleAtom } from "../atoms/archiveSorting";
 import { handleEventAtom } from "../atoms/event";
 import {
   canRevealInFinderAtom,
@@ -61,7 +61,7 @@ export function attachAppMenu(store: Store) {
     isOpenPageAtom,
     canRevealInFinderAtom,
     singleOrDoubleAtom,
-    archiveSortSidebarVisibleAtom,
+    archiveSortListVisibleAtom,
     recentSourcePathListAtom,
   ].map((target) => store.sub(target, requestUpdate));
 
@@ -105,7 +105,7 @@ async function createAppMenu(
   let isOpenPage = store.get(isOpenPageAtom);
   let canRevealInFinder = store.get(canRevealInFinderAtom);
   let singleOrDouble = store.get(singleOrDoubleAtom);
-  let sidebarVisible = store.get(archiveSortSidebarVisibleAtom);
+  let sortListVisible = store.get(archiveSortListVisibleAtom);
   let checkRevision = 0;
   let appliedCheckRevision = 0;
   let recentPaths: string[] | undefined;
@@ -276,17 +276,17 @@ async function createAppMenu(
       action: () => selectMode("double"),
     }),
   );
-  const archiveSortSidebar = await own(
+  const archiveSortList = await own(
     CheckMenuItem.new({
       text: "振り分け先一覧",
-      checked: sidebarVisible,
+      checked: sortListVisible,
       action: () => {
-        store.set(archiveSortSidebarVisibleAtom, !store.get(archiveSortSidebarVisibleAtom));
+        store.set(archiveSortListVisibleAtom, !store.get(archiveSortListVisibleAtom));
       },
     }),
   );
   const view = await own(
-    Submenu.new({ text: "表示", items: [single, double, separator, archiveSortSidebar] }),
+    Submenu.new({ text: "表示", items: [single, double, separator, archiveSortList] }),
   );
 
   const nextItems: MenuItem[] = [];
@@ -383,10 +383,10 @@ async function createAppMenu(
         singleOrDouble = mode;
         appliedCheckRevision = revision;
       }
-      const showSidebar = store.get(archiveSortSidebarVisibleAtom);
-      if (sidebarVisible !== showSidebar) {
-        await archiveSortSidebar.setChecked(showSidebar);
-        sidebarVisible = showSidebar;
+      const showSortList = store.get(archiveSortListVisibleAtom);
+      if (sortListVisible !== showSortList) {
+        await archiveSortList.setChecked(showSortList);
+        sortListVisible = showSortList;
       }
       const paths = store.get(recentSourcePathListAtom);
       if (recentPaths !== paths) {

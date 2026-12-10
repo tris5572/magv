@@ -1,9 +1,12 @@
+import { invoke } from "@tauri-apps/api/core";
 import { rename } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { createStore } from "jotai";
+import { AppViewMode } from "../types/app";
 import type { ImageData } from "../types/data";
 import { AppEvent } from "../types/event";
 import { extractArchiveImages } from "../utils/archive";
+import { readArchiveIdentity } from "../utils/archiveMove";
 import {
   createExclamationAddedPath,
   createRenamedPathToExcludeExtensionName,
@@ -12,18 +15,26 @@ import {
 } from "../utils/files";
 import { getImageOrientation } from "../utils/utils";
 import {
+  appViewMode,
   cursorHideRequestAtom,
   isCursorVisibleAtom,
+  isOpeningRenameViewAtom,
   singleOrDoubleAtom,
   viewingImageAtom,
 } from "./app";
+import { archiveSortErrorAtom, setArchiveSortDestinationAtom } from "./archiveSorting";
+import { handleEventAtom } from "./event";
 import { logMessageAtom } from "./log";
 import {
+  archiveSortHighlightAtom,
+  archiveSortShortcutAtom,
   canRevealInFinderAtom,
+  currentArchiveSortDestinationsAtom,
   handleAppEvent,
   imageListAtom,
   moveIndexAtom,
   openFileAtom,
+  openingFolderPathAtom,
   openingImageIndexAtom,
   recentSourcePathListAtom,
   revealInFinderAtom,
@@ -34,9 +45,11 @@ const nativeWindow = vi.hoisted(() => ({
   setFocus: vi.fn(async () => {}),
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => nativeWindow }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-fs", () => ({ exists: vi.fn(async () => true), rename: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("../utils/archive", () => ({ extractArchiveImages: vi.fn() }));
+vi.mock("../utils/archiveMove", () => ({ readArchiveIdentity: vi.fn() }));
 vi.mock("../utils/files", () => ({
   createExclamationAddedPath: vi.fn(),
   createRenamedPathToExcludeExtensionName: vi.fn(),
@@ -59,9 +72,19 @@ beforeEach(() => {
   vi.mocked(getPathKind).mockResolvedValue("archive");
   vi.mocked(getFileList).mockImplementation(async (path) => [path]);
   vi.mocked(extractArchiveImages).mockImplementation(async () => makeImages());
+  vi.mocked(readArchiveIdentity).mockImplementation(async (path) => `identity:${path}`);
 });
 
 afterEach(() => vi.resetAllMocks());
+
+test("アーカイブの振り分け元に、閲覧中のフォルダのパスを取得する", async () => {
+  const store = createStore();
+  expect(store.get(openingFolderPathAtom)).toBeUndefined();
+  await store.set(openFileAtom, "/books/series/a.zip");
+  expect(store.get(openingFolderPathAtom)).toBe("/books/series");
+  await store.set(openFileAtom, "/a.zip");
+  expect(store.get(openingFolderPathAtom)).toBe("/");
+});
 
 test("連結した全画像をページ送りし、外側のアーカイブ単位で閲覧位置を復元する", async () => {
   const store = createStore();
@@ -120,6 +143,24 @@ test("画像の準備中にカーソルが再表示されても、ページを�
 
   expect(visibleAtPageChange).toHaveReturnedWith(false);
   expect(store.get(openingImageIndexAtom)).toBe(1);
+});
+
+test("設定の表示中はページ送りを受け付けず、処理中だったページ更新もカーソルを隠さない", async () => {
+  const store = createStore();
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, "/settings-during-page-change.zip");
+  const orientation = Promise.withResolvers<"portrait">();
+  vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
+  const navigation = store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+  store.set(appViewMode, AppViewMode.Setting);
+  store.set(isCursorVisibleAtom, true);
+
+  orientation.resolve("portrait");
+  await navigation;
+  await expect(store.set(handleEventAtom, AppEvent.MOVE_NEXT_PAGE)).resolves.toBeUndefined();
+
+  expect(store.get(openingImageIndexAtom)).toBe(1);
+  expect(store.get(isCursorVisibleAtom)).toBe(true);
 });
 
 test("ウィンドウのフォーカス応答を待たずにページを表示する", async () => {
@@ -354,4 +395,297 @@ test("Finder で開けなかった理由をログに表示する", async () => {
   vi.mocked(revealItemInDir).mockRejectedValueOnce("ファイルが見つからない");
   await store.set(revealInFinderAtom);
   expect(store.get(logMessageAtom)).toBe("Finderで開けなかった: ファイルが見つからない\n");
+});
+
+describe("アーカイブの振り分け", () => {
+  const first = "/inbox/1.zip";
+  const second = "/inbox/2.zip";
+  const third = "/inbox/3.zip";
+  const moved = "/sorted/2_.zip";
+
+  beforeEach(() => {
+    vi.stubGlobal("window", {
+      localStorage: { getItem: () => null, setItem: () => {} },
+    });
+    vi.mocked(getFileList).mockResolvedValue([first, second, third]);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("一覧の割り当ては閲覧元フォルダと設定の変更に追従する", async () => {
+    const store = createStore();
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortDestinationAtom, "/unrelated", "1", "/other");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toBeUndefined();
+
+    await store.set(openFileAtom, first);
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
+    store.set(setArchiveSortDestinationAtom, "/inbox", "9", "/last");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted", "9": "/last" });
+
+    const orientation = Promise.withResolvers<"portrait">();
+    vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
+    const opening = store.set(openFileAtom, "/unrelated/list.zip");
+    try {
+      await vi.waitFor(() => expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("list.zip"));
+      expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted", "9": "/last" });
+    } finally {
+      orientation.resolve("portrait");
+      await opening;
+    }
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/other" });
+    await store.set(openFileAtom, "/unassigned/list.zip");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({});
+  });
+
+  test("振り分け後に次のアーカイブを表示し、別のアーカイブから直前の移動を取り消せる", async () => {
+    const store = createStore();
+    store.set(singleOrDoubleAtom, "single");
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortDestinationAtom, "/sorted", "1", "/another-folder");
+    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+    await store.set(openFileAtom, second);
+    await store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+    const page = store.get(viewingImageAtom);
+
+    await store.set(archiveSortShortcutAtom, "1");
+
+    expect(invoke).toHaveBeenLastCalledWith("move_archive", {
+      source: second,
+      destination: "/sorted/2.zip",
+      addSuffix: true,
+      expectedIdentity: `identity:${second}`,
+    });
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
+    expect(store.get(viewingImageAtom)).not.toBe(page);
+    expect(store.get(openingImageIndexAtom)).toBe(0);
+    expect(store.get(openingFolderPathAtom)).toBe("/inbox");
+    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
+    expect(store.get(archiveSortHighlightAtom)?.key).toBe("1");
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
+    expect(store.get(recentSourcePathListAtom)).toEqual([third, moved]);
+
+    vi.mocked(getFileList).mockResolvedValue([first, third]);
+    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2_.zip");
+    expect(store.get(openingImageIndexAtom)).toBe(1);
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenLastCalledWith([moved]);
+    await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
+    const thirdPage = store.get(viewingImageAtom);
+
+    vi.mocked(invoke).mockResolvedValueOnce([second, "id"]);
+    await store.set(archiveSortShortcutAtom, "0");
+    expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
+    expect(invoke).toHaveBeenLastCalledWith("move_archive", {
+      source: moved,
+      destination: second,
+      addSuffix: false,
+      expectedIdentity: "id",
+    });
+    expect(store.get(viewingImageAtom)).toBe(thirdPage);
+    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
+    expect(store.get(openingImageIndexAtom)).toBe(1);
+    await store.set(archiveSortShortcutAtom, "0");
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(getFileList).toHaveBeenCalledTimes(1);
+  });
+
+  test("同じキーでの連続した移動でも、最後の移動から1秒間強調し直す", async () => {
+    const store = createStore();
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    await store.set(openFileAtom, first);
+
+    vi.useFakeTimers();
+    try {
+      const moving = Promise.withResolvers<[string, string]>();
+      const loadingNextPage = Promise.withResolvers<void>();
+      const nextOrientation = Promise.withResolvers<"portrait">();
+      vi.mocked(invoke).mockReturnValueOnce(moving.promise);
+      vi.mocked(getImageOrientation).mockImplementationOnce(() => {
+        loadingNextPage.resolve();
+        return nextOrientation.promise;
+      });
+      const pending = store.set(archiveSortShortcutAtom, "1");
+      expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
+      moving.resolve(["/sorted/1.zip", "first-id"]);
+      try {
+        await loadingNextPage.promise;
+        expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 1 });
+      } finally {
+        nextOrientation.resolve("portrait");
+        await pending;
+      }
+
+      vi.advanceTimersByTime(900);
+      vi.mocked(invoke).mockResolvedValueOnce(["/sorted/2.zip", "second-id"]);
+      await store.set(archiveSortShortcutAtom, "1");
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+
+      vi.advanceTimersByTime(999);
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+      vi.advanceTimersByTime(1);
+      expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
+
+      vi.mocked(invoke).mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
+      await store.set(archiveSortShortcutAtom, "1");
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 3 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("連続で振り分ける際は移動済みの項目を飛ばし、末尾では現在のページを保持する", async () => {
+    const store = createStore();
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    vi.mocked(invoke)
+      .mockResolvedValueOnce([moved, "second-id"])
+      .mockResolvedValueOnce(["/sorted/1.zip", "first-id"])
+      .mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
+
+    await store.set(openFileAtom, second);
+    await store.set(archiveSortShortcutAtom, "1");
+    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
+    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("1.zip");
+
+    await store.set(archiveSortShortcutAtom, "1");
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
+    const lastPage = store.get(viewingImageAtom);
+    await store.set(archiveSortShortcutAtom, "1");
+
+    expect(vi.mocked(invoke).mock.calls).toEqual([
+      ["move_archive", expect.objectContaining({ source: second })],
+      ["move_archive", expect.objectContaining({ source: first })],
+      ["move_archive", expect.objectContaining({ source: third })],
+    ]);
+    expect(store.get(viewingImageAtom)).toBe(lastPage);
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
+  });
+
+  test("次のアーカイブを開けない場合はエラーを通知し、移動は取り消せる", async () => {
+    const store = createStore();
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    vi.mocked(extractArchiveImages).mockImplementation(async (path) => {
+      if (path === third) throw new Error("破損したアーカイブ");
+      return makeImages();
+    });
+    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]).mockResolvedValueOnce([second, "id"]);
+    await store.set(openFileAtom, second);
+    const page = store.get(viewingImageAtom);
+
+    await store.set(archiveSortShortcutAtom, "1");
+
+    expect(store.get(viewingImageAtom)).toBe(page);
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBe(
+      "次のアーカイブを開けなかった。\n破損したアーカイブ",
+    );
+    await store.set(archiveSortShortcutAtom, "0");
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
+  });
+
+  test("移動中の入力は二重実行せず、取消に失敗した場合は再試行できる", async () => {
+    const store = createStore();
+    const source = "/inbox/busy.zip";
+    const destination = "/sorted/busy.zip";
+    const moving = Promise.withResolvers<[string, string]>();
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    vi.mocked(invoke).mockReturnValueOnce(moving.promise);
+    await store.set(openFileAtom, source);
+    const pending = store.set(archiveSortShortcutAtom, "1");
+    try {
+      await store.set(archiveSortShortcutAtom, "1");
+      await store.set(openFileAtom, third);
+      expect(invoke).toHaveBeenCalledTimes(1);
+      expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("busy.zip");
+    } finally {
+      moving.resolve([destination, "id"]);
+      await pending;
+    }
+
+    vi.mocked(invoke).mockRejectedValueOnce("復元先に同名の項目がある");
+    await store.set(archiveSortShortcutAtom, "0");
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBe(
+      "移動を取り消せなかった。\n復元先に同名の項目がある",
+    );
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenLastCalledWith([destination]);
+
+    vi.mocked(invoke).mockResolvedValueOnce([source, "id"]);
+    await store.set(archiveSortShortcutAtom, "0");
+    expect(store.get(archiveSortErrorAtom)).toBeUndefined();
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenLastCalledWith([source]);
+    expect(invoke).toHaveBeenCalledTimes(3);
+  });
+
+  test("同じパスのアーカイブが入れ替わった場合も、最後に表示した内容の識別子で移動を要求する", async () => {
+    const store = createStore();
+    const path = "/inbox/replaced.zip";
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    await store.set(openFileAtom, path);
+    vi.mocked(readArchiveIdentity).mockResolvedValue("new identity");
+    vi.mocked(invoke).mockRejectedValueOnce("閲覧時から移動元のファイルが変更されている");
+
+    await store.set(archiveSortShortcutAtom, "1");
+    expect(invoke).toHaveBeenLastCalledWith(
+      "move_archive",
+      expect.objectContaining({ source: path, expectedIdentity: `identity:${path}` }),
+    );
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(archiveSortErrorAtom)).toBe(
+      "移動できなかった。\n閲覧時から移動元のファイルが変更されている",
+    );
+    expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
+
+    await store.set(openFileAtom, path);
+    expect(extractArchiveImages).toHaveBeenCalledTimes(2);
+  });
+
+  test("数字キーは設定画面、リネーム中、入力欄、修飾キー付き、長押しで実行しない", async () => {
+    vi.stubGlobal(
+      "KeyboardEvent",
+      class extends Event {
+        constructor(type: string, init: KeyboardEventInit) {
+          super(type, init);
+          Object.assign(this, init);
+        }
+      },
+    );
+    class EditableElement {
+      isContentEditable = true;
+    }
+    vi.stubGlobal("HTMLElement", EditableElement);
+    const store = createStore();
+    const input = new KeyboardEvent("keydown", { key: "9" });
+    Object.defineProperty(input, "target", { value: new EditableElement() });
+    const press = (event: KeyboardEvent) =>
+      expect(store.set(handleEventAtom, event)).resolves.toBeUndefined();
+    const key = new KeyboardEvent("keydown", { key: "9" });
+    store.set(setArchiveSortDestinationAtom, "/inbox", "9", "/sorted");
+    await store.set(openFileAtom, second);
+
+    await press(input);
+    await press(new KeyboardEvent("keydown", { key: "9", repeat: true }));
+    await press(new KeyboardEvent("keydown", { key: "9", altKey: true }));
+    store.set(appViewMode, AppViewMode.Setting);
+    await press(key);
+    store.set(appViewMode, AppViewMode.Image);
+    store.set(isOpeningRenameViewAtom, true);
+    await press(key);
+    expect(invoke).not.toHaveBeenCalled();
+
+    store.set(isOpeningRenameViewAtom, false);
+    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+    await press(key);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
+  });
 });

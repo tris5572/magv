@@ -1,7 +1,15 @@
 import type { Resource } from "@tauri-apps/api/core";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import type { createStore } from "jotai";
-import { canMoveNextAtom, canMovePrevAtom, isOpenPageAtom, singleOrDoubleAtom } from "../atoms/app";
+import {
+  appViewMode,
+  canMoveNextAtom,
+  canMovePrevAtom,
+  isCursorVisibleAtom,
+  isOpenPageAtom,
+  singleOrDoubleAtom,
+} from "../atoms/app";
+import { archiveSortListVisibleAtom } from "../atoms/archiveSorting";
 import { handleEventAtom } from "../atoms/event";
 import {
   canRevealInFinderAtom,
@@ -10,6 +18,7 @@ import {
   revealInFinderAtom,
 } from "../atoms/source";
 import { AppEvent } from "../types/event";
+import { AppViewMode } from "../types/app";
 
 type Store = ReturnType<typeof createStore>;
 type OwnResource = <T extends Resource>(resource: Promise<T>) => Promise<T>;
@@ -52,6 +61,7 @@ export function attachAppMenu(store: Store) {
     isOpenPageAtom,
     canRevealInFinderAtom,
     singleOrDoubleAtom,
+    archiveSortListVisibleAtom,
     recentSourcePathListAtom,
   ].map((target) => store.sub(target, requestUpdate));
 
@@ -95,6 +105,7 @@ async function createAppMenu(
   let isOpenPage = store.get(isOpenPageAtom);
   let canRevealInFinder = store.get(canRevealInFinderAtom);
   let singleOrDouble = store.get(singleOrDoubleAtom);
+  let sortListVisible = store.get(archiveSortListVisibleAtom);
   let checkRevision = 0;
   let appliedCheckRevision = 0;
   let recentPaths: string[] | undefined;
@@ -130,9 +141,12 @@ async function createAppMenu(
         separator,
         await own(
           MenuItem.new({
-            text: "設定",
-            action: () => {},
-            enabled: false,
+            text: "設定…",
+            accelerator: "CmdOrCtrl+,",
+            action: () => {
+              store.set(isCursorVisibleAtom, true);
+              store.set(appViewMode, AppViewMode.Setting);
+            },
           }),
         ),
         separator,
@@ -262,7 +276,18 @@ async function createAppMenu(
       action: () => selectMode("double"),
     }),
   );
-  const view = await own(Submenu.new({ text: "表示", items: [single, double] }));
+  const archiveSortList = await own(
+    CheckMenuItem.new({
+      text: "振り分け先一覧",
+      checked: sortListVisible,
+      action: () => {
+        store.set(archiveSortListVisibleAtom, !store.get(archiveSortListVisibleAtom));
+      },
+    }),
+  );
+  const view = await own(
+    Submenu.new({ text: "表示", items: [single, double, separator, archiveSortList] }),
+  );
 
   const nextItems: MenuItem[] = [];
   const prevItems: MenuItem[] = [];
@@ -358,6 +383,11 @@ async function createAppMenu(
         singleOrDouble = mode;
         appliedCheckRevision = revision;
       }
+      const showSortList = store.get(archiveSortListVisibleAtom);
+      if (sortListVisible !== showSortList) {
+        await archiveSortList.setChecked(showSortList);
+        sortListVisible = showSortList;
+      }
       const paths = store.get(recentSourcePathListAtom);
       if (recentPaths !== paths) {
         const items: MenuItem[] = [];
@@ -370,7 +400,9 @@ async function createAppMenu(
                 MenuItem.new({
                   text: path,
                   action: () => {
-                    void store.set(openFileAtom, path);
+                    if (store.get(appViewMode) === AppViewMode.Image) {
+                      void store.set(openFileAtom, path);
+                    }
                   },
                 }),
               ),

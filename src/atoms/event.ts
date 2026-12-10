@@ -1,15 +1,18 @@
 import { atom } from "jotai";
+import { AppViewMode } from "../types/app";
 import { type KeyboardConfig } from "../types/config";
 import { AppEvent } from "../types/event";
 import { getHorizontalSwitchEvent } from "../utils/event";
 import {
+  appViewMode,
   isOpeningRenameViewAtom,
   isMagnifierEnabledAtom,
   appModeAtom,
   pageDirectionAtom,
 } from "./app";
+import { ARCHIVE_SORT_KEYS } from "./archiveSorting";
 import { keyboardConfigAtom } from "./config";
-import { handleAppEvent } from "./source";
+import { archiveSortShortcutAtom, handleAppEvent } from "./source";
 
 /**
  * イベントを処理する atom
@@ -23,6 +26,8 @@ export const handleEventAtom = atom<
   [KeyboardEvent | MouseEvent | WheelEvent | AppEvent],
   void
 >(null, async (get, set, event) => {
+  if (get(appViewMode) === AppViewMode.Setting && event !== AppEvent.UPDATE_PAGE) return;
+
   const keyboardConfig = get(keyboardConfigAtom);
   const openingRenameView = get(isOpeningRenameViewAtom);
   const isMagnifierEnabled = get(isMagnifierEnabledAtom);
@@ -30,6 +35,13 @@ export const handleEventAtom = atom<
   const pageDirection = get(pageDirectionAtom);
 
   if (event instanceof KeyboardEvent) {
+    const sortKey = event.key === "0" ? "0" : ARCHIVE_SORT_KEYS.find((key) => key === event.key);
+    if (sortKey && !openingRenameView && canSortWithShortcut(event)) {
+      event.preventDefault();
+      await set(archiveSortShortcutAtom, sortKey);
+      return;
+    }
+
     const ev = convertKeyboardEvent(event, keyboardConfig, pageDirection);
     if (ev) {
       if (ev === AppEvent.OPEN_RENAME_VIEW && appMode === "archive") {
@@ -56,6 +68,16 @@ export const handleEventAtom = atom<
     await set(handleAppEvent, event);
   }
 });
+
+function canSortWithShortcut(event: KeyboardEvent): boolean {
+  if (event.repeat || event.isComposing || event.defaultPrevented) return false;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  const target = event.target;
+  return !(
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest("input, textarea, select"))
+  );
+}
 
 /**
  * キーボード操作をイベントへ変換する

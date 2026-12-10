@@ -26,7 +26,18 @@ tauri-plugin-fs = "2"
 tauri-plugin-window-state = "~2.5.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+libc = "0.2"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSCursor", "NSWindow"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "NSApplication",
+    "NSCursor",
+    "NSOpenPanel",
+    "NSPanel",
+    "NSSavePanel",
+    "NSWindow",
+    "block2",
+] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry"] }
+tempfile = "3"
 

@@ -1,6 +1,8 @@
 use tauri::Manager;
 
+mod archive_move;
 mod cursor;
+mod folder_picker;
 
 /// 渡されたパスのディレクトリ内の画像ファイルの一覧を取得する
 ///
@@ -122,7 +124,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_image_file_list,
             get_archive_file_list,
-            cursor::set_native_cursor_hidden
+            archive_move::get_archive_identity,
+            archive_move::move_archive,
+            cursor::set_native_cursor_hidden,
+            folder_picker::select_folder
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

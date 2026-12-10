@@ -2,10 +2,11 @@ import { useAtomValue } from "jotai";
 import { logMessageAtom } from "../atoms/log";
 
 const WRAPPER_STYLE: React.CSSProperties = {
-  position: "fixed",
+  position: "absolute",
   bottom: 0,
   left: 0,
-  maxWidth: "30rem",
+  maxWidth: "min(30rem, 100%)",
+  overflowWrap: "anywhere",
   backgroundColor: "rgba(128, 128, 128, 0.5)",
   color: "white",
 };
@@ -20,7 +21,7 @@ export function Log() {
   // const outputMessage = message.replace(/\n/g, "<br />");
 
   return (
-    <div style={WRAPPER_STYLE}>
+    <div role="status" style={WRAPPER_STYLE}>
       {message.split("\n").map((line, index) => (
         <div key={index}>{line}</div>
       ))}

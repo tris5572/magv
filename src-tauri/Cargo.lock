@@ -1993,6 +1993,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "magv"
 version = "0.10.0"
 dependencies = [
+ "block2",
+ "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -2001,6 +2003,7 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-opener",
  "tauri-plugin-window-state",
+ "tempfile",
 ]
 
 [[package]]

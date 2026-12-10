@@ -1,6 +1,6 @@
 import { useAtomValue, useStore } from "jotai";
 import React, { useCallback, useEffect, useRef } from "react";
-import { pageDirectionAtom } from "../atoms/app";
+import { appViewMode, pageDirectionAtom } from "../atoms/app";
 import { openingImageIndexAtom } from "../atoms/source";
 import { useImageData } from "../hooks/images";
 
@@ -107,16 +107,18 @@ export function Indicator() {
     };
   }, [handleDrag]);
 
-  // 要素の外（ウィンドウ内）でマウスアップされたときにドラッグを解除するためのリスナーを追加
+  // ウィンドウ内でマウスを離したときや、設定画面に切り替わったときにドラッグを解除する。
   useEffect(() => {
     const handleMouseUp = () => {
       isDragging.current = false;
     };
     document.addEventListener("mouseup", handleMouseUp);
+    const unsubscribe = store.sub(appViewMode, handleMouseUp);
     return () => {
       document.removeEventListener("mouseup", handleMouseUp);
+      unsubscribe();
     };
-  }, []);
+  }, [store]);
 
   return (
     <div style={CONTAINER_STYLE} ref={elementRef} onMouseDown={handleClick}>

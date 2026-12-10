@@ -29,7 +29,7 @@ export function ImageView() {
   // 画像なし
   if (!viewingImage) {
     return (
-      <div onContextMenu={handleContextMenu}>
+      <div style={SINGLE_STYLE} onContextMenu={handleContextMenu}>
         <EmptyMessage />
       </div>
     );
@@ -55,7 +55,7 @@ export function ImageView() {
 
 /** 画像単体表示時のスタイル */
 const SINGLE_STYLE: CSSProperties = {
-  height: "calc(100dvh - 32px)",
+  height: "100%",
   // ルーペの重なり順を画像表示領域内に限定する
   isolation: "isolate",
   overflow: "hidden",
@@ -67,7 +67,7 @@ const SINGLE_STYLE: CSSProperties = {
  */
 function getDoubleStyle(pageDirection: "right" | "left"): CSSProperties {
   return {
-    height: "calc(100dvh - 32px)",
+    height: "100%",
     isolation: "isolate",
     display: "flex",
     flexDirection: pageDirection === "left" ? "row-reverse" : "row",

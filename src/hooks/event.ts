@@ -1,6 +1,7 @@
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useCallback, useEffect } from "react";
 import {
+  appViewMode,
   resetSlideshowAtom,
   slideshowCountAtom,
   slideshowIntervalAtom,
@@ -8,6 +9,7 @@ import {
   stopSlideshowAtom,
 } from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
+import { AppViewMode } from "../types/app";
 import { AppEvent } from "../types/event";
 
 // =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
@@ -18,6 +20,7 @@ import { AppEvent } from "../types/event";
  * スライドショーを制御するカスタムフック
  */
 export function useSlideshow() {
+  const store = useStore();
   const setCount = useSetAtom(slideshowCountAtom);
   const [intervalId, setIntervalId] = useAtom(slideshowIntervalIdAtom);
   const handleEvent = useSetAtom(handleEventAtom);
@@ -34,6 +37,8 @@ export function useSlideshow() {
       stopSlideshow();
     }
     const id = setInterval(() => {
+      if (store.get(appViewMode) === AppViewMode.Setting) return;
+
       setCount((prevCount) => {
         // 設定時間経過したらページ送りしてカウントをリセット
         if (slideshowInterval <= prevCount) {
@@ -45,7 +50,7 @@ export function useSlideshow() {
       });
     }, 100);
     setIntervalId(id);
-  }, [handleEvent, intervalId, setCount, setIntervalId, slideshowInterval, stopSlideshow]);
+  }, [handleEvent, intervalId, setCount, setIntervalId, slideshowInterval, stopSlideshow, store]);
 
   /**
    * スライドショーを停止する

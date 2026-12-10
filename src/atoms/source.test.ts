@@ -26,6 +26,7 @@ import { archiveSortErrorAtom, setArchiveSortDestinationAtom } from "./archiveSo
 import { handleEventAtom } from "./event";
 import { logMessageAtom } from "./log";
 import {
+  archiveSortHighlightAtom,
   archiveSortShortcutAtom,
   canRevealInFinderAtom,
   currentArchiveSortDestinationsAtom,
@@ -459,6 +460,7 @@ describe("アーカイブの振り分け", () => {
     expect(store.get(openingImageIndexAtom)).toBe(0);
     expect(store.get(openingFolderPathAtom)).toBe("/inbox");
     expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
+    expect(store.get(archiveSortHighlightAtom)?.key).toBe("1");
     expect(store.get(logMessageAtom)).toBe("");
     expect(store.get(archiveSortErrorAtom)).toBeUndefined();
     expect(store.get(recentSourcePathListAtom)).toEqual([third, moved]);
@@ -475,6 +477,7 @@ describe("アーカイブの振り分け", () => {
 
     vi.mocked(invoke).mockResolvedValueOnce([second, "id"]);
     await store.set(archiveSortShortcutAtom, "0");
+    expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
     expect(store.get(logMessageAtom)).toBe("");
     expect(store.get(archiveSortErrorAtom)).toBeUndefined();
     expect(invoke).toHaveBeenLastCalledWith("move_archive", {
@@ -490,6 +493,50 @@ describe("アーカイブの振り分け", () => {
     await store.set(archiveSortShortcutAtom, "0");
     expect(invoke).toHaveBeenCalledTimes(2);
     expect(getFileList).toHaveBeenCalledTimes(1);
+  });
+
+  test("同じキーでの連続した移動でも、最後の移動から1秒間強調し直す", async () => {
+    const store = createStore();
+    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    await store.set(openFileAtom, first);
+
+    vi.useFakeTimers();
+    try {
+      const moving = Promise.withResolvers<[string, string]>();
+      const loadingNextPage = Promise.withResolvers<void>();
+      const nextOrientation = Promise.withResolvers<"portrait">();
+      vi.mocked(invoke).mockReturnValueOnce(moving.promise);
+      vi.mocked(getImageOrientation).mockImplementationOnce(() => {
+        loadingNextPage.resolve();
+        return nextOrientation.promise;
+      });
+      const pending = store.set(archiveSortShortcutAtom, "1");
+      expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
+      moving.resolve(["/sorted/1.zip", "first-id"]);
+      try {
+        await loadingNextPage.promise;
+        expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 1 });
+      } finally {
+        nextOrientation.resolve("portrait");
+        await pending;
+      }
+
+      vi.advanceTimersByTime(900);
+      vi.mocked(invoke).mockResolvedValueOnce(["/sorted/2.zip", "second-id"]);
+      await store.set(archiveSortShortcutAtom, "1");
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+
+      vi.advanceTimersByTime(999);
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+      vi.advanceTimersByTime(1);
+      expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
+
+      vi.mocked(invoke).mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
+      await store.set(archiveSortShortcutAtom, "1");
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 3 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("連続で振り分ける際は移動済みの項目を飛ばし、末尾では現在のページを保持する", async () => {
@@ -596,6 +643,7 @@ describe("アーカイブの振り分け", () => {
     expect(store.get(archiveSortErrorAtom)).toBe(
       "移動できなかった。\n閲覧時から移動元のファイルが変更されている",
     );
+    expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
 
     await store.set(openFileAtom, path);
     expect(extractArchiveImages).toHaveBeenCalledTimes(2);

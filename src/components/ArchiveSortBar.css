@@ -35,6 +35,27 @@
   font-size: 1.2rem;
 }
 
+.archive-sort-bar dl > .is-highlighted {
+  animation: archive-sort-destination-highlight var(--archive-sort-highlight-duration) linear;
+}
+
+.archive-sort-bar .is-highlighted kbd {
+  animation: archive-sort-key-highlight var(--archive-sort-highlight-duration) linear;
+}
+
+@keyframes archive-sort-destination-highlight {
+  from {
+    background-color: #265e58;
+  }
+}
+
+@keyframes archive-sort-key-highlight {
+  from {
+    background-color: #28635e;
+    border-color: #bcf2ea;
+  }
+}
+
 .archive-sort-bar dd {
   margin-top: 0.3rem;
   max-height: 1.4em;

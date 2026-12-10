@@ -2,6 +2,7 @@ import { atom } from "jotai";
 import { atomWithLazy } from "jotai/utils";
 
 export const ARCHIVE_SORT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 1_000;
 export type ArchiveSortKey = (typeof ARCHIVE_SORT_KEYS)[number];
 export type ArchiveSortDestinations = Partial<Record<ArchiveSortKey, string>>;
 type ArchiveSortConfig = Partial<Record<string, ArchiveSortDestinations>>;

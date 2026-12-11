@@ -1,8 +1,9 @@
 import { useAtomValue } from "jotai";
+import { useState } from "react";
 import {
-  ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
   DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortListVisibleAtom,
+  type ArchiveSortRow,
 } from "../atoms/archiveSorting";
 import { archiveSortHighlightAtom, currentArchiveSortRowsAtom } from "../atoms/source";
 import "./ArchiveSortBar.css";
@@ -20,25 +21,48 @@ function ArchiveSortDestinationList() {
     <aside
       className="archive-sort-bar"
       aria-label="振り分け先"
-      style={{ "--archive-sort-highlight-duration": `${ARCHIVE_SORT_HIGHLIGHT_DURATION_MS}ms` }}
       onWheel={(event) => event.stopPropagation()}
     >
       <dl>
-        {rows.map(({ key, destination: path }, index) => {
-          const name = path?.split("/").filter(Boolean).at(-1) ?? path;
-          const isHighlighted = highlight && highlight.key === key;
+        {rows.map((row, index) => {
+          const isHighlighted = highlight && highlight.key === row.key;
           // 同じ欄への連続した移動でもアニメーションを最初から再生する。
-          const rowKey = isHighlighted ? `${index}-${highlight.id}` : index;
+          const rowKey = isHighlighted ? `highlight-${highlight.id}` : index;
           return (
-            <div key={rowKey} title={path} className={isHighlighted ? "is-highlighted" : undefined}>
-              <dt>
-                <kbd>{key ?? "-"}</kbd>
-              </dt>
-              <dd>{name ?? "-"}</dd>
-            </div>
+            <ArchiveSortDestination
+              key={rowKey}
+              row={row}
+              expiresAt={isHighlighted ? highlight.expiresAt : undefined}
+            />
           );
         })}
       </dl>
     </aside>
+  );
+}
+
+function ArchiveSortDestination({ row, expiresAt }: { row: ArchiveSortRow; expiresAt?: number }) {
+  const { key, destination: path } = row;
+  const name = path?.split("/").filter(Boolean).at(-1) ?? path;
+  // 再表示時には残り時間から再開し、表示中の再描画では遅延を変えない。
+  const [remainingMs] = useState(() =>
+    expiresAt === undefined ? undefined : Math.max(0, expiresAt - performance.now()),
+  );
+
+  return (
+    <div
+      title={path}
+      style={
+        remainingMs === undefined
+          ? undefined
+          : { "--archive-sort-highlight-duration": `${remainingMs}ms` }
+      }
+      className={remainingMs === undefined ? undefined : "is-highlighted"}
+    >
+      <dt>
+        <kbd>{key ?? "-"}</kbd>
+      </dt>
+      <dd>{name ?? "-"}</dd>
+    </div>
   );
 }

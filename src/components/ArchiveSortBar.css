@@ -36,11 +36,20 @@
 }
 
 .archive-sort-bar dl > .is-highlighted {
-  animation: archive-sort-destination-highlight var(--archive-sort-highlight-duration) linear;
+  animation-name: archive-sort-destination-highlight;
 }
 
 .archive-sort-bar .is-highlighted kbd {
-  animation: archive-sort-key-highlight var(--archive-sort-highlight-duration) linear;
+  animation-name: archive-sort-key-highlight;
+}
+
+.archive-sort-bar dl > .is-highlighted,
+.archive-sort-bar .is-highlighted kbd {
+  --archive-sort-fade-duration: 1s;
+  animation-duration: var(--archive-sort-fade-duration);
+  animation-delay: calc(var(--archive-sort-highlight-duration) - var(--archive-sort-fade-duration));
+  animation-fill-mode: backwards;
+  animation-timing-function: linear;
 }
 
 @keyframes archive-sort-destination-highlight {

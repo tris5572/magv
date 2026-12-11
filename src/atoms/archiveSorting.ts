@@ -3,7 +3,7 @@ import { atomWithLazy } from "jotai/utils";
 
 const DEFAULT_KEYS = "123456789".split("");
 export const ARCHIVE_SORT_KEYS = [...DEFAULT_KEYS, ..."abcdefghijklmnopqrstuvwxyz".split("")];
-export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 1_000;
+export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 3_000;
 export type ArchiveSortRow = Readonly<{ key?: string; destination?: string }>;
 export const DEFAULT_ARCHIVE_SORT_ROWS: readonly ArchiveSortRow[] = DEFAULT_KEYS.map((key) => ({
   key,

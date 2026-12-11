@@ -61,7 +61,7 @@ const $archiveSequenceAtom = atom<ArchiveSequence | undefined>();
 const $lastArchiveMoveAtom = atom<LastArchiveMove | undefined>();
 const $archiveSortHighlightAtom = atom<{
   id: number;
-  active?: ArchiveSortHighlight & { timeout: ReturnType<typeof setTimeout> };
+  active?: ArchiveSortHighlight & { expiresAt: number; timeout: ReturnType<typeof setTimeout> };
 }>({ id: 0 });
 const $movingArchiveAtom = atom(false);
 const $sourcePathOperationsAtom = atom(0);
@@ -128,7 +128,7 @@ export const archiveSortHighlightAtom = atom((get) => {
 
   const destination = getArchiveSortDestination(get(currentArchiveSortRowsAtom), highlight.key);
   if (destination !== highlight.destination) return undefined;
-  return { key: highlight.key, id };
+  return { key: highlight.key, id, expiresAt: highlight.expiresAt };
 });
 
 /**
@@ -1067,11 +1067,12 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: string) 
     clearTimeout(previousHighlight.active?.timeout);
     if (highlight) {
       const id = previousHighlight.id + 1;
+      const expiresAt = performance.now() + ARCHIVE_SORT_HIGHLIGHT_DURATION_MS;
       const timeout = setTimeout(
         () => set($archiveSortHighlightAtom, { id }),
         ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
       );
-      set($archiveSortHighlightAtom, { id, active: { ...highlight, timeout } });
+      set($archiveSortHighlightAtom, { id, active: { ...highlight, expiresAt, timeout } });
     } else {
       set($archiveSortHighlightAtom, { id: previousHighlight.id });
     }

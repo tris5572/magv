@@ -505,7 +505,7 @@ describe("アーカイブの振り分け", () => {
     expect(getFileList).toHaveBeenCalledTimes(1);
   });
 
-  test("同じキーでの連続した移動でも、最後の移動から1秒間強調し直す", async () => {
+  test("同じキーでの連続した移動でも、最後の移動から3秒間強調し直す", async () => {
     const store = createStore();
     store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
     await store.set(openFileAtom, first);
@@ -525,25 +525,25 @@ describe("アーカイブの振り分け", () => {
       moving.resolve(["/sorted/1.zip", "first-id"]);
       try {
         await loadingNextPage.promise;
-        expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 1 });
+        expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 1, expiresAt: 3_000 });
       } finally {
         nextOrientation.resolve("portrait");
         await pending;
       }
 
-      vi.advanceTimersByTime(900);
+      vi.advanceTimersByTime(2_900);
       vi.mocked(invoke).mockResolvedValueOnce(["/sorted/2.zip", "second-id"]);
       await store.set(archiveSortShortcutAtom, "1");
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2, expiresAt: 5_900 });
 
-      vi.advanceTimersByTime(999);
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+      vi.advanceTimersByTime(2_999);
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2, expiresAt: 5_900 });
       vi.advanceTimersByTime(1);
       expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
 
       vi.mocked(invoke).mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
       await store.set(archiveSortShortcutAtom, "1");
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 3 });
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 3, expiresAt: 8_900 });
     } finally {
       vi.useRealTimers();
     }

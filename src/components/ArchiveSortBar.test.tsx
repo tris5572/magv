@@ -11,7 +11,7 @@ const { rowsAtom, highlightAtom } = await vi.hoisted(async () => {
   const { atom } = await import("jotai");
   return {
     rowsAtom: atom<readonly ArchiveSortRow[] | undefined>(),
-    highlightAtom: atom<{ key: string; id: number } | undefined>(),
+    highlightAtom: atom<{ key: string; id: number; expiresAt: number } | undefined>(),
   };
 });
 
@@ -32,13 +32,27 @@ function renderBar(rows?: readonly ArchiveSortRow[], highlightedKey?: string) {
   const store = createStore();
   store.set(archiveSortListVisibleAtom, true);
   store.set(rowsAtom, rows);
-  store.set(highlightAtom, highlightedKey ? { key: highlightedKey, id: 1 } : undefined);
+  store.set(
+    highlightAtom,
+    highlightedKey ? { key: highlightedKey, id: 1, expiresAt: 3_000 } : undefined,
+  );
   return renderToStaticMarkup(
     <Provider store={store}>
       <ArchiveSortBar />
     </Provider>,
   );
 }
+
+test("振り分けの2.5秒後に一覧を開くと、残り0.5秒から強調を再開する", () => {
+  vi.useFakeTimers();
+  try {
+    vi.advanceTimersByTime(2_500);
+    const markup = renderBar([{ key: "a", destination: "/sorted/books" }], "a");
+    expect(markup).toContain("--archive-sort-highlight-duration:500ms");
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test("1〜9を番号順に表示し、未登録のキーをハイフンで表示する", () => {
   const rows = [...DEFAULT_ARCHIVE_SORT_ROWS];

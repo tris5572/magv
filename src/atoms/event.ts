@@ -10,9 +10,9 @@ import {
   appModeAtom,
   pageDirectionAtom,
 } from "./app";
-import { ARCHIVE_SORT_KEYS } from "./archiveSorting";
+import { getArchiveSortDestination, normalizeArchiveSortKey } from "./archiveSorting";
 import { keyboardConfigAtom } from "./config";
-import { archiveSortShortcutAtom, handleAppEvent } from "./source";
+import { archiveSortShortcutAtom, currentArchiveSortRowsAtom, handleAppEvent } from "./source";
 
 /**
  * イベントを処理する atom
@@ -35,10 +35,15 @@ export const handleEventAtom = atom<
   const pageDirection = get(pageDirectionAtom);
 
   if (event instanceof KeyboardEvent) {
-    const sortKey = event.key === "0" ? "0" : ARCHIVE_SORT_KEYS.find((key) => key === event.key);
-    if (sortKey && !openingRenameView && canSortWithShortcut(event)) {
-      event.preventDefault();
-      await set(archiveSortShortcutAtom, sortKey);
+    const sortKey = event.key === "0" ? "0" : normalizeArchiveSortKey(event.key);
+    if (
+      sortKey &&
+      (sortKey === "0" || getArchiveSortDestination(get(currentArchiveSortRowsAtom), sortKey))
+    ) {
+      if (!openingRenameView && canSortWithShortcut(event)) {
+        event.preventDefault();
+        await set(archiveSortShortcutAtom, sortKey);
+      }
       return;
     }
 

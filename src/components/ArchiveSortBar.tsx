@@ -1,10 +1,10 @@
 import { useAtomValue } from "jotai";
 import {
   ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
-  ARCHIVE_SORT_KEYS,
+  DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortListVisibleAtom,
 } from "../atoms/archiveSorting";
-import { archiveSortHighlightAtom, currentArchiveSortDestinationsAtom } from "../atoms/source";
+import { archiveSortHighlightAtom, currentArchiveSortRowsAtom } from "../atoms/source";
 import "./ArchiveSortBar.css";
 
 export function ArchiveSortBar() {
@@ -13,7 +13,7 @@ export function ArchiveSortBar() {
 }
 
 function ArchiveSortDestinationList() {
-  const destinations = useAtomValue(currentArchiveSortDestinationsAtom);
+  const rows = useAtomValue(currentArchiveSortRowsAtom) ?? DEFAULT_ARCHIVE_SORT_ROWS;
   const highlight = useAtomValue(archiveSortHighlightAtom);
 
   return (
@@ -24,16 +24,15 @@ function ArchiveSortDestinationList() {
       onWheel={(event) => event.stopPropagation()}
     >
       <dl>
-        {ARCHIVE_SORT_KEYS.map((key) => {
-          const path = destinations?.[key];
+        {rows.map(({ key, destination: path }, index) => {
           const name = path?.split("/").filter(Boolean).at(-1) ?? path;
-          const isHighlighted = highlight?.key === key;
+          const isHighlighted = highlight && highlight.key === key;
           // 同じ欄への連続した移動でもアニメーションを最初から再生する。
-          const rowKey = isHighlighted ? `${key}-${highlight.id}` : key;
+          const rowKey = isHighlighted ? `${index}-${highlight.id}` : index;
           return (
             <div key={rowKey} title={path} className={isHighlighted ? "is-highlighted" : undefined}>
               <dt>
-                <kbd>{key}</kbd>
+                <kbd>{key ?? "-"}</kbd>
               </dt>
               <dd>{name ?? "-"}</dd>
             </div>

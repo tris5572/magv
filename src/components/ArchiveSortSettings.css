@@ -103,7 +103,7 @@
 
 .archive-sort-destinations li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 0.8rem;
   padding: 0.5rem 0;
@@ -113,15 +113,9 @@
   border-top: 1px solid #2a3335;
 }
 
-.archive-sort-destinations kbd {
-  display: grid;
-  place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
-  color: #b8e9e5;
-  background: #213032;
-  border: 1px solid #394e50;
-  border-radius: 0.4rem;
+.archive-sort-reorder {
+  display: flex;
+  gap: 0.4rem;
 }
 
 .archive-sort-destinations span {

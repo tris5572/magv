@@ -444,6 +444,27 @@ describe("アーカイブの振り分け", () => {
     expect(store.get(currentArchiveSortRowsAtom)).toEqual(DEFAULT_ARCHIVE_SORT_ROWS);
   });
 
+  test("キーなしの同じ移動先を一覧で選ぶと、その欄だけを強調し次を開く", async () => {
+    const store = createStore();
+    store.set(setArchiveSortRowsAtom, "/inbox", [
+      { destination: "/sorted" },
+      { destination: "/sorted" },
+    ]);
+    await store.set(openFileAtom, second);
+    const row = store.get(currentArchiveSortRowsAtom)![1]!;
+    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+    await store.set(archiveSortShortcutAtom, row);
+    expect(invoke).toHaveBeenLastCalledWith(
+      "move_archive",
+      expect.objectContaining({
+        source: second,
+        destination: "/sorted/2.zip",
+      }),
+    );
+    expect(store.get(archiveSortHighlightAtom)?.row).toBe(row);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
+  });
+
   test("振り分け後に次のアーカイブを表示し、別のアーカイブから直前の移動を取り消せる", async () => {
     const store = createStore();
     store.set(singleOrDoubleAtom, "single");
@@ -470,7 +491,7 @@ describe("アーカイブの振り分け", () => {
     expect(store.get(openingImageIndexAtom)).toBe(0);
     expect(store.get(openingFolderPathAtom)).toBe("/inbox");
     expect(store.get(currentArchiveSortRowsAtom)).toEqual(inboxRows);
-    expect(store.get(archiveSortHighlightAtom)?.key).toBe("1");
+    expect(store.get(archiveSortHighlightAtom)?.row.key).toBe("1");
     expect(store.get(logMessageAtom)).toBe("");
     expect(store.get(archiveSortErrorAtom)).toBeUndefined();
     expect(store.get(recentSourcePathListAtom)).toEqual([third, moved]);
@@ -522,7 +543,11 @@ describe("アーカイブの振り分け", () => {
       moving.resolve(["/sorted/1.zip", "first-id"]);
       try {
         await loadingNextPage.promise;
-        expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 1, expiresAt: 3_000 });
+        expect(store.get(archiveSortHighlightAtom)).toEqual({
+          row: inboxRows[0],
+          id: 1,
+          expiresAt: 3_000,
+        });
       } finally {
         nextOrientation.resolve("portrait");
         await pending;
@@ -531,16 +556,28 @@ describe("アーカイブの振り分け", () => {
       vi.advanceTimersByTime(2_900);
       vi.mocked(invoke).mockResolvedValueOnce(["/sorted/2.zip", "second-id"]);
       await store.set(archiveSortShortcutAtom, "1");
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2, expiresAt: 5_900 });
+      expect(store.get(archiveSortHighlightAtom)).toEqual({
+        row: inboxRows[0],
+        id: 2,
+        expiresAt: 5_900,
+      });
 
       vi.advanceTimersByTime(2_999);
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2, expiresAt: 5_900 });
+      expect(store.get(archiveSortHighlightAtom)).toEqual({
+        row: inboxRows[0],
+        id: 2,
+        expiresAt: 5_900,
+      });
       vi.advanceTimersByTime(1);
       expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
 
       vi.mocked(invoke).mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
       await store.set(archiveSortShortcutAtom, "1");
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 3, expiresAt: 8_900 });
+      expect(store.get(archiveSortHighlightAtom)).toEqual({
+        row: inboxRows[0],
+        id: 3,
+        expiresAt: 8_900,
+      });
     } finally {
       vi.useRealTimers();
     }

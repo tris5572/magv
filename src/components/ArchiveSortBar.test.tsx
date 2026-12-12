@@ -7,15 +7,17 @@ import {
 } from "../atoms/archiveSorting";
 import { ArchiveSortBar } from "./ArchiveSortBar";
 
-const { rowsAtom, highlightAtom } = await vi.hoisted(async () => {
+const { rowsAtom, highlightAtom, sortAtom } = await vi.hoisted(async () => {
   const { atom } = await import("jotai");
   return {
+    sortAtom: atom(null, () => {}),
     rowsAtom: atom<readonly ArchiveSortRow[] | undefined>(),
-    highlightAtom: atom<{ key: string; id: number; expiresAt: number } | undefined>(),
+    highlightAtom: atom<{ row: ArchiveSortRow; id: number; expiresAt: number } | undefined>(),
   };
 });
 
 vi.mock("../atoms/source", () => ({
+  archiveSortShortcutAtom: sortAtom,
   archiveSortHighlightAtom: highlightAtom,
   currentArchiveSortRowsAtom: rowsAtom,
 }));
@@ -28,13 +30,15 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function renderBar(rows?: readonly ArchiveSortRow[], highlightedKey?: string) {
+function renderBar(rows?: readonly ArchiveSortRow[], highlightedIndex?: number) {
   const store = createStore();
   store.set(archiveSortListVisibleAtom, true);
   store.set(rowsAtom, rows);
   store.set(
     highlightAtom,
-    highlightedKey ? { key: highlightedKey, id: 1, expiresAt: 3_000 } : undefined,
+    rows && highlightedIndex !== undefined
+      ? { row: rows[highlightedIndex]!, id: 1, expiresAt: 3_000 }
+      : undefined,
   );
   return renderToStaticMarkup(
     <Provider store={store}>
@@ -47,7 +51,7 @@ test("振り分けの2.5秒後に一覧を開くと、残り0.5秒から強調�
   vi.useFakeTimers();
   try {
     vi.advanceTimersByTime(2_500);
-    const markup = renderBar([{ key: "a", destination: "/sorted/books" }], "a");
+    const markup = renderBar([{ key: "a", destination: "/sorted/books" }], 0);
     expect(markup).toContain("--archive-sort-highlight-duration:500ms");
   } finally {
     vi.useRealTimers();
@@ -71,10 +75,12 @@ test("1〜9を番号順に表示し、未登録のキーをハイフンで表示
     "8",
     "9",
   ]);
-  expect(markup).toContain('<div title="/sorted/読む  本"><dt><kbd>2</kbd></dt><dd>読む  本</dd>');
-  expect(markup).toContain('<div title="/"><dt><kbd>9</kbd></dt><dd>/</dd>');
-  expect(markup.match(/<dd>-<\/dd>/g)).toHaveLength(7);
-  expect(renderBar().match(/<dd>-<\/dd>/g)).toHaveLength(9);
+  expect(markup).toContain(
+    '<button type="button" title="/sorted/読む  本"><span><kbd>2</kbd><span>読む  本</span>',
+  );
+  expect(markup).toContain('<button type="button" title="/"><span><kbd>9</kbd><span>/</span>');
+  expect(markup.match(/<span>-<\/span>/g)).toHaveLength(7);
+  expect(renderBar().match(/<span>-<\/span>/g)).toHaveLength(9);
 });
 
 test("修飾キーを含む割り当てと空欄を設定順に表示し、使ったキーの欄だけを強調する", () => {
@@ -85,13 +91,20 @@ test("修飾キーを含む割り当てと空欄を設定順に表示し、使�
       { key: "2", destination: "/sorted/books" },
       ...DEFAULT_ARCHIVE_SORT_ROWS.slice(3),
     ],
-    "ctrl+shift+a",
+    0,
   );
 
   expect(
     Array.from(markup.matchAll(/<kbd>([^<]+)<\/kbd>/g), (match) => match[1]).slice(0, 3),
   ).toEqual(["⌃⇧A", "-", "2"]);
-  expect(markup).toContain("<dt><kbd>-</kbd></dt><dd>-</dd>");
+  expect(markup).toContain("<kbd>-</kbd><span>-</span>");
   expect(markup.match(/class="is-highlighted"/g)).toHaveLength(1);
-  expect(markup).toContain('class="is-highlighted"><dt><kbd>⌃⇧A</kbd></dt><dd>books</dd>');
+  expect(markup).toContain('class="is-highlighted"><kbd>⌃⇧A</kbd><span>books</span>');
+});
+
+test("キーがなくても移動先のあるボタンだけを有効にする", () => {
+  const markup = renderBar([{ destination: "/books" }, { key: "2" }, {}], 0);
+  expect(markup).toContain('<button type="button" title="/books"');
+  expect(markup.match(/disabled=""/g)).toHaveLength(2);
+  expect(markup.match(/is-highlighted/g)).toHaveLength(1);
 });

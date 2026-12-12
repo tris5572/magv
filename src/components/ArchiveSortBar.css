@@ -7,19 +7,36 @@
   border-bottom: 1px solid #333c3e;
 }
 
-.archive-sort-bar dl {
+.archive-sort-bar > div {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
 }
 
-.archive-sort-bar dl > div {
+.archive-sort-bar button {
   min-width: 0;
-  padding: 0 0.3rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: center;
 }
 
-.archive-sort-bar dl > div + div {
+.archive-sort-bar button:enabled {
+  cursor: pointer;
+}
+
+.archive-sort-bar button:enabled:hover {
+  background-color: #213032;
+}
+
+.archive-sort-bar button + button {
   border-left: 1px solid #333c3e;
+}
+
+.archive-sort-bar button > span {
+  display: block;
+  padding: 0 0.3rem;
+  pointer-events: none;
 }
 
 .archive-sort-bar kbd {
@@ -40,7 +57,7 @@
   white-space: nowrap;
 }
 
-.archive-sort-bar dl > .is-highlighted {
+.archive-sort-bar button > .is-highlighted {
   animation-name: archive-sort-destination-highlight;
 }
 
@@ -48,7 +65,7 @@
   animation-name: archive-sort-key-highlight;
 }
 
-.archive-sort-bar dl > .is-highlighted,
+.archive-sort-bar button > .is-highlighted,
 .archive-sort-bar .is-highlighted kbd {
   --archive-sort-fade-duration: 1s;
   animation-duration: var(--archive-sort-fade-duration);
@@ -70,7 +87,8 @@
   }
 }
 
-.archive-sort-bar dd {
+.archive-sort-bar span > span {
+  display: block;
   margin-top: 0.3rem;
   max-height: 1.4em;
   overflow: hidden;
@@ -80,6 +98,6 @@
   white-space: pre;
 }
 
-.archive-sort-bar dl > div:not([title]) dd {
+.archive-sort-bar button:not([title]) span > span {
   color: #aab8b9;
 }

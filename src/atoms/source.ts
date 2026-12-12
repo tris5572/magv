@@ -86,19 +86,26 @@ const $openingImageIndexAtom = atom<number>(0);
  */
 const $openingSourcePathAtom = atom<string | undefined>();
 
-/**
- * 「前」のデータソースのパスを保持する atom
- *
- * 「前」が存在しないときは `undefined`
- */
-const $prevSourcePathAtom = atom<string | undefined>();
+const $folderNeighborsAtom = atom<{ prev?: string; next?: string }>({});
 
-/**
- * 「次」のデータソースのパスを保持する atom
- *
- * 「次」が存在しないときは `undefined`
- */
-const $nextSourcePathAtom = atom<string | undefined>();
+const $sourceNeighborsAtom = atom((get) => {
+  const sequence = get($archiveSequenceAtom);
+  if (!sequence) return get($folderNeighborsAtom);
+
+  const { paths, folder, preserveOrder } = sequence;
+  const current = get($openingSourcePathAtom);
+  const index = current ? paths.indexOf(current) : -1;
+  if (index === -1) return {};
+
+  // 移動済みの項目は現在位置や取り消しのために残し、前後を探すときだけ飛ばす。
+  function neighbor(step: -1 | 1) {
+    for (let i = index + step; i >= 0 && i < paths.length; i += step) {
+      const path = paths[i];
+      if (!preserveOrder || archiveFolder(path) === folder) return path;
+    }
+  }
+  return { prev: neighbor(-1), next: neighbor(1) };
+});
 
 function archiveFolder(path: string) {
   return path.slice(0, path.lastIndexOf("/")).replace(/\/+$/, "") || "/";
@@ -362,30 +369,17 @@ const loadSourceAtom = atom(
       });
     }
 
-    // 前後のデータソースのパスを更新して保持する
     const dataSource = get($openingSourceAtom);
-    const appMode = get(appModeAtom);
-    if (dataSource) {
-      const siblings = dataSource.siblings;
-      // 前後の基準となる、現在開いているデータソースのパス
-      const target =
-        appMode === "archive"
-          ? path // アーカイブを開いているときは、そのアーカイブ
-          : await dirFromPath(path); // 画像を直接開いたときは、画像ではなくディレクトリのパスを見る必要がある
-      const index = siblings.findIndex((p) => p === target); // 兄弟の中で、現在のデータソースのインデックスを探す
-
-      if (index !== -1) {
-        // 現在のデータソースが見つかったときのみ保持する（基本的に見つかるはず）
-        // 前後のファイルが存在しないときは undefined をセットする
-        const prevPath = siblings[index - 1];
-        const nextPath = siblings[index + 1];
-        set($prevSourcePathAtom, prevPath);
-        set($nextSourcePathAtom, nextPath);
-
-        if (kind === "archive") {
-          set(preloadArchiveImagesAtom, [prevPath, nextPath]);
-        }
-      }
+    if (kind === "archive") {
+      const { prev, next } = get($sourceNeighborsAtom);
+      set(preloadArchiveImagesAtom, [prev, next]);
+    } else {
+      const siblings = dataSource?.siblings ?? [];
+      const index = siblings.indexOf(openingSourcePath);
+      set(
+        $folderNeighborsAtom,
+        index === -1 ? {} : { prev: siblings[index - 1], next: siblings[index + 1] },
+      );
     }
 
     // リネームビューを閉じる
@@ -733,14 +727,14 @@ const openSiblingSourceAtom = atom(null, async (get, set, path: string | undefin
  * 次のデータソースを開く
  */
 const openNextSourceAtom = atom(null, async (get, set) => {
-  await set(openSiblingSourceAtom, get($nextSourcePathAtom));
+  await set(openSiblingSourceAtom, get($sourceNeighborsAtom).next);
 });
 
 /**
  * 前のデータソースを開く
  */
 const openPrevSourceAtom = atom(null, async (get, set) => {
-  await set(openSiblingSourceAtom, get($prevSourcePathAtom));
+  await set(openSiblingSourceAtom, get($sourceNeighborsAtom).prev);
 });
 
 /**
@@ -902,7 +896,7 @@ export const openingSourcePathWithoutExtension = atom((get) => {
  * 前のアーカイブファイル名（拡張子なし）を取得する atom
  */
 export const prevSourceNameWithoutExtensionAtom = atom((get) => {
-  const path = get($prevSourcePathAtom);
+  const path = get($sourceNeighborsAtom).prev;
   if (!path) {
     return "";
   }
@@ -913,7 +907,7 @@ export const prevSourceNameWithoutExtensionAtom = atom((get) => {
  * 次のアーカイブファイル名（拡張子なし）を取得する atom
  */
 export const nextSourceNameWithoutExtensionAtom = atom((get) => {
-  const path = get($nextSourcePathAtom);
+  const path = get($sourceNeighborsAtom).next;
   if (!path) {
     return "";
   }
@@ -986,9 +980,6 @@ const replaceArchivePathAtom = atom(
         paths: sequence.paths.map((path) => (path === from ? to : path)),
       });
     }
-    if (get($prevSourcePathAtom) === from) set($prevSourcePathAtom, to);
-    if (get($nextSourcePathAtom) === from) set($nextSourcePathAtom, to);
-
     const recent = get($recentSourcePathListAtom);
     if (recent.includes(from)) {
       set($recentSourcePathListAtom, [
@@ -1078,11 +1069,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: string) 
     }
 
     if (undo || !sequence) return;
-    const index = sequence.paths.indexOf(from);
-    if (index === -1) return;
-    const nextPath = sequence.paths
-      .slice(index + 1)
-      .find((path) => archiveFolder(path) === sequence.folder);
+    const nextPath = get($sourceNeighborsAtom).next;
     if (!nextPath) return;
 
     const reportNextArchiveError = (error: unknown) => {

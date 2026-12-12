@@ -1,15 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { appViewMode } from "../atoms/app";
 import {
-  ARCHIVE_SORT_KEYS,
+  DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortConfigAtom,
-  setArchiveSortDestinationAtom,
-  type ArchiveSortKey,
+  setArchiveSortRowsAtom,
+  type ArchiveSortRow,
 } from "../atoms/archiveSorting";
 import { openingFolderPathAtom } from "../atoms/source";
 import { AppViewMode } from "../types/app";
+import {
+  archiveSortKeyFromEvent,
+  formatArchiveSortKey,
+  normalizeArchiveSortKey,
+} from "../utils/archiveSortShortcut";
 import "./ArchiveSortSettings.css";
 
 export function ArchiveSortSettings() {
@@ -19,9 +24,10 @@ export function ArchiveSortSettings() {
 
 function SettingsDialog() {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const rowsRef = useRef<HTMLOListElement>(null);
   const currentFolder = useAtomValue(openingFolderPathAtom);
   const config = useAtomValue(archiveSortConfigAtom);
-  const setDestination = useSetAtom(setArchiveSortDestinationAtom);
+  const setRows = useSetAtom(setArchiveSortRowsAtom);
   const setViewMode = useSetAtom(appViewMode);
   const [folder, setFolder] = useState(() => currentFolder ?? Object.keys(config)[0] ?? "");
   const [isPicking, setIsPicking] = useState(false);
@@ -36,32 +42,73 @@ function SettingsDialog() {
   const folders = [...new Set([currentFolder ?? "", folder, ...Object.keys(config)])].filter(
     Boolean,
   );
-  const destinations = config[folder];
+  const rows = config[folder] ?? DEFAULT_ARCHIVE_SORT_ROWS;
 
   function close() {
     if (!isPicking) setViewMode(AppViewMode.Image);
   }
 
-  function saveDestination(key: ArchiveSortKey, destination: string | undefined) {
+  function saveRows(nextRows: readonly ArchiveSortRow[]) {
     setError("");
     try {
-      setDestination(folder, key, destination);
+      setRows(folder, nextRows);
+      return true;
     } catch {
       setError("設定を保存できなかった。");
+      return false;
     }
   }
 
-  async function pickFolder(key?: ArchiveSortKey) {
+  function updateRow(index: number, changes: ArchiveSortRow) {
+    saveRows(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...changes } : row)));
+  }
+
+  function recordKey(event: KeyboardEvent<HTMLInputElement>, index: number) {
+    if (event.key === "Tab" || event.key === "Escape") return;
+    event.preventDefault();
+    if (event.repeat || event.nativeEvent.isComposing) return;
+
+    const key = archiveSortKeyFromEvent(event);
+    if (!key) return;
+    if (!normalizeArchiveSortKey(key)) {
+      setError("このキーの組み合わせはアプリの操作に使われている。");
+      return;
+    }
+    if (rows.some((row, rowIndex) => rowIndex !== index && row.key === key)) {
+      setError("このキーの組み合わせは別の行に設定済み。");
+      return;
+    }
+    updateRow(index, { key });
+  }
+
+  function moveRow(index: number, offset: -1 | 1) {
+    const nextRows = [...rows];
+    const target = index + offset;
+    nextRows[index] = rows[target];
+    nextRows[target] = rows[index];
+    if (!saveRows(nextRows)) return;
+
+    const row = rowsRef.current?.children[target];
+    const buttons = row?.querySelectorAll<HTMLButtonElement>(".archive-sort-reorder button");
+    const sameDirection = buttons?.[offset === -1 ? 0 : 1];
+    const focusTarget = sameDirection?.disabled ? row?.querySelector("input") : sameDirection;
+    focusTarget?.focus();
+  }
+
+  async function pickFolder(index?: number) {
     setError("");
     setIsPicking(true);
     try {
-      const message = key ? `${key} キーの移動先フォルダを選択` : "振り分け元のフォルダを選択";
+      const message =
+        index === undefined
+          ? "振り分け元のフォルダを選択"
+          : `${index + 1} 行目の移動先フォルダを選択`;
       const path = await invoke<string | null>("select_folder", { message });
       if (path === null) return;
 
       const selected = path.replace(/\/+$/, "") || "/";
-      if (key) saveDestination(key, selected);
-      else setFolder(selected);
+      if (index === undefined) setFolder(selected);
+      else updateRow(index, { destination: selected });
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -114,34 +161,76 @@ function SettingsDialog() {
         {folder && (
           <section aria-labelledby="archive-sort-destination-title">
             <h2 id="archive-sort-destination-title">キーごとの移動先</h2>
-            <ul className="archive-sort-destinations">
-              {ARCHIVE_SORT_KEYS.map((key) => {
-                const destination = destinations?.[key];
+            <p id="archive-sort-key-help" className="archive-sort-key-help">
+              キー欄を選び、使いたい英数字を押す。Shift・Control・Option・Command
+              も組み合わせられる。
+            </p>
+            <ol ref={rowsRef} className="archive-sort-destinations">
+              {rows.map(({ key, destination }, index) => {
+                const label = `${index + 1} 行目`;
                 return (
-                  <li key={key}>
-                    <kbd>{key}</kbd>
+                  <li key={index}>
+                    <div className="archive-sort-key">
+                      <input
+                        aria-label={`${label}のキー`}
+                        aria-describedby="archive-sort-key-help"
+                        value={key ? formatArchiveSortKey(key) : ""}
+                        placeholder="未設定"
+                        readOnly
+                        onKeyDown={(event) => recordKey(event, index)}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`${label}のキーを解除`}
+                        title="キーを解除"
+                        disabled={!key}
+                        onClick={() => updateRow(index, { key: undefined })}
+                      >
+                        ×
+                      </button>
+                    </div>
                     <span title={destination} className={destination ? "" : "archive-sort-muted"}>
                       {destination ?? "未設定"}
                     </span>
                     <button
                       type="button"
-                      aria-label={`${key} キーの移動先を選択`}
-                      onClick={() => void pickFolder(key)}
+                      aria-label={`${label}の移動先を選択`}
+                      onClick={() => void pickFolder(index)}
                     >
                       選択…
                     </button>
                     <button
                       type="button"
-                      aria-label={`${key} キーの移動先を解除`}
+                      aria-label={`${label}の移動先を解除`}
                       disabled={!destination}
-                      onClick={() => saveDestination(key, undefined)}
+                      onClick={() => updateRow(index, { destination: undefined })}
                     >
                       解除
                     </button>
+                    <div className="archive-sort-reorder">
+                      <button
+                        type="button"
+                        aria-label={`${label}を上へ移動`}
+                        title="上へ移動"
+                        disabled={index === 0}
+                        onClick={() => moveRow(index, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`${label}を下へ移動`}
+                        title="下へ移動"
+                        disabled={index === rows.length - 1}
+                        onClick={() => moveRow(index, 1)}
+                      >
+                        ↓
+                      </button>
+                    </div>
                   </li>
                 );
               })}
-            </ul>
+            </ol>
           </section>
         )}
       </fieldset>

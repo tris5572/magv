@@ -38,10 +38,10 @@ import {
 } from "./app";
 import {
   ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
+  DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortConfigAtom,
+  getArchiveSortDestination,
   setArchiveSortErrorAtom,
-  type ArchiveSortDestinations,
-  type ArchiveSortKey,
 } from "./archiveSorting";
 import { addLogMessageAtom, clearLogMessageAtom } from "./log";
 
@@ -54,14 +54,14 @@ type OpenSource = DataSource & { archiveFile?: PrimitiveAtom<ArchiveFile> };
 type ArchiveSequence = { folder: string; paths: string[]; preserveOrder: boolean };
 type OpenFileOptions = { focusWindow?: boolean; archiveSequence?: ArchiveSequence };
 type LastArchiveMove = { from: string; to: string; identity: string };
-type ArchiveSortHighlight = { folder: string; key: ArchiveSortKey; destination: string };
+type ArchiveSortHighlight = { folder: string; key: string; destination: string };
 
 /** 振り分け後は、移動元での位置を保ったまま各ファイルの実パスを更新する。 */
 const $archiveSequenceAtom = atom<ArchiveSequence | undefined>();
 const $lastArchiveMoveAtom = atom<LastArchiveMove | undefined>();
 const $archiveSortHighlightAtom = atom<{
   id: number;
-  active?: ArchiveSortHighlight & { timeout: ReturnType<typeof setTimeout> };
+  active?: ArchiveSortHighlight & { expiresAt: number; timeout: ReturnType<typeof setTimeout> };
 }>({ id: 0 });
 const $movingArchiveAtom = atom(false);
 const $sourcePathOperationsAtom = atom(0);
@@ -113,14 +113,12 @@ export const openingFolderPathAtom = atom((get) => {
   return path ? path.replace(/\/+$/, "") || "/" : undefined;
 });
 
-const EMPTY_ARCHIVE_SORT_DESTINATIONS: ArchiveSortDestinations = {};
-
 /** 閲覧中のアーカイブに適用する割り当て。アーカイブを開いていないときは undefined。 */
-export const currentArchiveSortDestinationsAtom = atom((get) => {
+export const currentArchiveSortRowsAtom = atom((get) => {
   const archiveFile = get($viewingArchiveFileAtom);
   if (!archiveFile) return undefined;
   const { folder } = get(archiveFile);
-  return get(archiveSortConfigAtom)[folder] ?? EMPTY_ARCHIVE_SORT_DESTINATIONS;
+  return get(archiveSortConfigAtom)[folder] ?? DEFAULT_ARCHIVE_SORT_ROWS;
 });
 
 export const archiveSortHighlightAtom = atom((get) => {
@@ -128,9 +126,9 @@ export const archiveSortHighlightAtom = atom((get) => {
   const archiveFile = get($viewingArchiveFileAtom);
   if (!highlight || !archiveFile || get(archiveFile).folder !== highlight.folder) return undefined;
 
-  const destinations = get(currentArchiveSortDestinationsAtom);
-  if (destinations?.[highlight.key] !== highlight.destination) return undefined;
-  return { key: highlight.key, id };
+  const destination = getArchiveSortDestination(get(currentArchiveSortRowsAtom), highlight.key);
+  if (destination !== highlight.destination) return undefined;
+  return { key: highlight.key, id, expiresAt: highlight.expiresAt };
 });
 
 /**
@@ -1020,7 +1018,7 @@ const replaceArchivePathAtom = atom(
   },
 );
 
-export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveSortKey | "0") => {
+export const archiveSortShortcutAtom = atom(null, async (get, set, key: string) => {
   if (get($movingArchiveAtom) || get($sourcePathOperationsAtom) > 0) return;
 
   const source = get($openingSourceAtom);
@@ -1037,7 +1035,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
     from = lastMove.to;
     destination = lastMove.from;
   } else {
-    const targetFolder = get(currentArchiveSortDestinationsAtom)?.[key];
+    const targetFolder = getArchiveSortDestination(get(currentArchiveSortRowsAtom), key);
     if (!currentFile || !targetFolder) return;
 
     from = currentFile.path;
@@ -1069,11 +1067,12 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: ArchiveS
     clearTimeout(previousHighlight.active?.timeout);
     if (highlight) {
       const id = previousHighlight.id + 1;
+      const expiresAt = performance.now() + ARCHIVE_SORT_HIGHLIGHT_DURATION_MS;
       const timeout = setTimeout(
         () => set($archiveSortHighlightAtom, { id }),
         ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
       );
-      set($archiveSortHighlightAtom, { id, active: { ...highlight, timeout } });
+      set($archiveSortHighlightAtom, { id, active: { ...highlight, expiresAt, timeout } });
     } else {
       set($archiveSortHighlightAtom, { id: previousHighlight.id });
     }

@@ -13,7 +13,7 @@ import {
   getFileList,
   getPathKind,
 } from "../utils/files";
-import { getImageOrientation } from "../utils/utils";
+import { getImageOrientation, searchAtBrowser } from "../utils/utils";
 import {
   appViewMode,
   cursorHideRequestAtom,
@@ -22,14 +22,18 @@ import {
   singleOrDoubleAtom,
   viewingImageAtom,
 } from "./app";
-import { archiveSortErrorAtom, setArchiveSortDestinationAtom } from "./archiveSorting";
+import {
+  DEFAULT_ARCHIVE_SORT_ROWS,
+  archiveSortErrorAtom,
+  setArchiveSortRowsAtom,
+} from "./archiveSorting";
 import { handleEventAtom } from "./event";
 import { logMessageAtom } from "./log";
 import {
   archiveSortHighlightAtom,
   archiveSortShortcutAtom,
   canRevealInFinderAtom,
-  currentArchiveSortDestinationsAtom,
+  currentArchiveSortRowsAtom,
   handleAppEvent,
   imageListAtom,
   moveIndexAtom,
@@ -402,6 +406,7 @@ describe("アーカイブの振り分け", () => {
   const second = "/inbox/2.zip";
   const third = "/inbox/3.zip";
   const moved = "/sorted/2_.zip";
+  const inboxRows = [{ key: "1", destination: "/sorted" }, ...DEFAULT_ARCHIVE_SORT_ROWS.slice(1)];
 
   beforeEach(() => {
     vi.stubGlobal("window", {
@@ -413,35 +418,40 @@ describe("アーカイブの振り分け", () => {
 
   test("一覧の割り当ては閲覧元フォルダと設定の変更に追従する", async () => {
     const store = createStore();
-    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
-    store.set(setArchiveSortDestinationAtom, "/unrelated", "1", "/other");
-    expect(store.get(currentArchiveSortDestinationsAtom)).toBeUndefined();
+    const otherRows = [{ key: "1", destination: "/other" }, ...DEFAULT_ARCHIVE_SORT_ROWS.slice(1)];
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
+    store.set(setArchiveSortRowsAtom, "/unrelated", otherRows);
+    expect(store.get(currentArchiveSortRowsAtom)).toBeUndefined();
 
     await store.set(openFileAtom, first);
-    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
-    store.set(setArchiveSortDestinationAtom, "/inbox", "9", "/last");
-    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted", "9": "/last" });
+    expect(store.get(currentArchiveSortRowsAtom)).toEqual(inboxRows);
+    const reordered = [{ key: "a", destination: "/last" }, ...inboxRows.slice(0, -1)];
+    store.set(setArchiveSortRowsAtom, "/inbox", reordered);
+    expect(store.get(currentArchiveSortRowsAtom)).toEqual(reordered);
 
     const orientation = Promise.withResolvers<"portrait">();
     vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
     const opening = store.set(openFileAtom, "/unrelated/list.zip");
     try {
       await vi.waitFor(() => expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("list.zip"));
-      expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted", "9": "/last" });
+      expect(store.get(currentArchiveSortRowsAtom)).toEqual(reordered);
     } finally {
       orientation.resolve("portrait");
       await opening;
     }
-    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/other" });
+    expect(store.get(currentArchiveSortRowsAtom)).toEqual(otherRows);
     await store.set(openFileAtom, "/unassigned/list.zip");
-    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({});
+    expect(store.get(currentArchiveSortRowsAtom)).toEqual(DEFAULT_ARCHIVE_SORT_ROWS);
   });
 
   test("振り分け後に次のアーカイブを表示し、別のアーカイブから直前の移動を取り消せる", async () => {
     const store = createStore();
     store.set(singleOrDoubleAtom, "single");
-    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
-    store.set(setArchiveSortDestinationAtom, "/sorted", "1", "/another-folder");
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
+    store.set(setArchiveSortRowsAtom, "/sorted", [
+      { key: "1", destination: "/another-folder" },
+      ...DEFAULT_ARCHIVE_SORT_ROWS.slice(1),
+    ]);
     vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
     await store.set(openFileAtom, second);
     await store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
@@ -459,7 +469,7 @@ describe("アーカイブの振り分け", () => {
     expect(store.get(viewingImageAtom)).not.toBe(page);
     expect(store.get(openingImageIndexAtom)).toBe(0);
     expect(store.get(openingFolderPathAtom)).toBe("/inbox");
-    expect(store.get(currentArchiveSortDestinationsAtom)).toEqual({ "1": "/sorted" });
+    expect(store.get(currentArchiveSortRowsAtom)).toEqual(inboxRows);
     expect(store.get(archiveSortHighlightAtom)?.key).toBe("1");
     expect(store.get(logMessageAtom)).toBe("");
     expect(store.get(archiveSortErrorAtom)).toBeUndefined();
@@ -495,9 +505,9 @@ describe("アーカイブの振り分け", () => {
     expect(getFileList).toHaveBeenCalledTimes(1);
   });
 
-  test("同じキーでの連続した移動でも、最後の移動から1秒間強調し直す", async () => {
+  test("同じキーでの連続した移動でも、最後の移動から3秒間強調し直す", async () => {
     const store = createStore();
-    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
     await store.set(openFileAtom, first);
 
     vi.useFakeTimers();
@@ -515,25 +525,25 @@ describe("アーカイブの振り分け", () => {
       moving.resolve(["/sorted/1.zip", "first-id"]);
       try {
         await loadingNextPage.promise;
-        expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 1 });
+        expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 1, expiresAt: 3_000 });
       } finally {
         nextOrientation.resolve("portrait");
         await pending;
       }
 
-      vi.advanceTimersByTime(900);
+      vi.advanceTimersByTime(2_900);
       vi.mocked(invoke).mockResolvedValueOnce(["/sorted/2.zip", "second-id"]);
       await store.set(archiveSortShortcutAtom, "1");
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2, expiresAt: 5_900 });
 
-      vi.advanceTimersByTime(999);
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2 });
+      vi.advanceTimersByTime(2_999);
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 2, expiresAt: 5_900 });
       vi.advanceTimersByTime(1);
       expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
 
       vi.mocked(invoke).mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
       await store.set(archiveSortShortcutAtom, "1");
-      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 3 });
+      expect(store.get(archiveSortHighlightAtom)).toEqual({ key: "1", id: 3, expiresAt: 8_900 });
     } finally {
       vi.useRealTimers();
     }
@@ -541,7 +551,7 @@ describe("アーカイブの振り分け", () => {
 
   test("連続で振り分ける際は移動済みの項目を飛ばし、末尾では現在のページを保持する", async () => {
     const store = createStore();
-    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
     vi.mocked(invoke)
       .mockResolvedValueOnce([moved, "second-id"])
       .mockResolvedValueOnce(["/sorted/1.zip", "first-id"])
@@ -570,7 +580,7 @@ describe("アーカイブの振り分け", () => {
 
   test("次のアーカイブを開けない場合はエラーを通知し、移動は取り消せる", async () => {
     const store = createStore();
-    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
     vi.mocked(extractArchiveImages).mockImplementation(async (path) => {
       if (path === third) throw new Error("破損したアーカイブ");
       return makeImages();
@@ -595,7 +605,7 @@ describe("アーカイブの振り分け", () => {
     const source = "/inbox/busy.zip";
     const destination = "/sorted/busy.zip";
     const moving = Promise.withResolvers<[string, string]>();
-    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
     vi.mocked(invoke).mockReturnValueOnce(moving.promise);
     await store.set(openFileAtom, source);
     const pending = store.set(archiveSortShortcutAtom, "1");
@@ -629,7 +639,7 @@ describe("アーカイブの振り分け", () => {
   test("同じパスのアーカイブが入れ替わった場合も、最後に表示した内容の識別子で移動を要求する", async () => {
     const store = createStore();
     const path = "/inbox/replaced.zip";
-    store.set(setArchiveSortDestinationAtom, "/inbox", "1", "/sorted");
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
     await store.set(openFileAtom, path);
     vi.mocked(readArchiveIdentity).mockResolvedValue("new identity");
     vi.mocked(invoke).mockRejectedValueOnce("閲覧時から移動元のファイルが変更されている");
@@ -649,43 +659,77 @@ describe("アーカイブの振り分け", () => {
     expect(extractArchiveImages).toHaveBeenCalledTimes(2);
   });
 
-  test("数字キーは設定画面、リネーム中、入力欄、修飾キー付き、長押しで実行しない", async () => {
-    vi.stubGlobal(
-      "KeyboardEvent",
-      class extends Event {
-        constructor(type: string, init: KeyboardEventInit) {
-          super(type, init);
-          Object.assign(this, init);
-        }
+  test.each<{ assignedKey: string; keys: KeyboardEventInit }>([
+    { assignedKey: "9", keys: { key: "9" } },
+    { assignedKey: "f", keys: { key: "F" } },
+    { assignedKey: "shift+1", keys: { key: "!", code: "Digit1", shiftKey: true } },
+    { assignedKey: "alt+0", keys: { key: "º", code: "Digit0", altKey: true } },
+    { assignedKey: "alt+e", keys: { key: "Dead", code: "KeyE", altKey: true } },
+    {
+      assignedKey: "ctrl+shift+meta+k",
+      keys: {
+        key: "K",
+        code: "KeyK",
+        ctrlKey: true,
+        shiftKey: true,
+        metaKey: true,
       },
-    );
-    class EditableElement {
-      isContentEditable = true;
-    }
-    vi.stubGlobal("HTMLElement", EditableElement);
-    const store = createStore();
-    const input = new KeyboardEvent("keydown", { key: "9" });
-    Object.defineProperty(input, "target", { value: new EditableElement() });
-    const press = (event: KeyboardEvent) =>
-      expect(store.set(handleEventAtom, event)).resolves.toBeUndefined();
-    const key = new KeyboardEvent("keydown", { key: "9" });
-    store.set(setArchiveSortDestinationAtom, "/inbox", "9", "/sorted");
-    await store.set(openFileAtom, second);
+    },
+  ])(
+    "振り分けキー $assignedKey は割り当てと完全に一致した場合だけ実行する",
+    async ({ assignedKey, keys }) => {
+      vi.stubGlobal(
+        "KeyboardEvent",
+        class extends Event {
+          constructor(type: string, init: KeyboardEventInit) {
+            super(type, init);
+            Object.assign(this, { ctrlKey: false, metaKey: false, shiftKey: false }, init);
+          }
+        },
+      );
+      class EditableElement {
+        isContentEditable = true;
+      }
+      vi.stubGlobal("HTMLElement", EditableElement);
+      const store = createStore();
+      const input = new KeyboardEvent("keydown", keys);
+      Object.defineProperty(input, "target", { value: new EditableElement() });
+      const press = (event: KeyboardEvent) =>
+        expect(store.set(handleEventAtom, event)).resolves.toBeUndefined();
+      const key = new KeyboardEvent("keydown", keys);
+      await store.set(openFileAtom, second);
+      if (assignedKey === "f") {
+        await press(new KeyboardEvent("keydown", { key: "f" }));
+        expect(searchAtBrowser).toHaveBeenCalledTimes(1);
+        vi.mocked(searchAtBrowser).mockClear();
+      }
+      store.set(setArchiveSortRowsAtom, "/inbox", [
+        ...DEFAULT_ARCHIVE_SORT_ROWS.slice(0, -1),
+        { key: assignedKey, destination: "/sorted" },
+      ]);
 
-    await press(input);
-    await press(new KeyboardEvent("keydown", { key: "9", repeat: true }));
-    await press(new KeyboardEvent("keydown", { key: "9", altKey: true }));
-    store.set(appViewMode, AppViewMode.Setting);
-    await press(key);
-    store.set(appViewMode, AppViewMode.Image);
-    store.set(isOpeningRenameViewAtom, true);
-    await press(key);
-    expect(invoke).not.toHaveBeenCalled();
+      await press(input);
+      await press(new KeyboardEvent("keydown", { ...keys, repeat: true }));
+      await press(new KeyboardEvent("keydown", { ...keys, ctrlKey: !keys.ctrlKey }));
+      await press(new KeyboardEvent("keydown", { ...keys, isComposing: true }));
+      store.set(appViewMode, AppViewMode.Setting);
+      await press(key);
+      store.set(appViewMode, AppViewMode.Image);
+      store.set(isOpeningRenameViewAtom, true);
+      await press(key);
+      expect(invoke).not.toHaveBeenCalled();
 
-    store.set(isOpeningRenameViewAtom, false);
-    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
-    await press(key);
-    expect(invoke).toHaveBeenCalledTimes(1);
-    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
-  });
+      store.set(isOpeningRenameViewAtom, false);
+      vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+      await press(key);
+      expect(invoke).toHaveBeenCalledExactlyOnceWith("move_archive", {
+        source: second,
+        destination: "/sorted/2.zip",
+        addSuffix: true,
+        expectedIdentity: `identity:${second}`,
+      });
+      expect(searchAtBrowser).not.toHaveBeenCalled();
+      expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
+    },
+  );
 });

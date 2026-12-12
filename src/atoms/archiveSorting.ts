@@ -1,13 +1,17 @@
 import { atom } from "jotai";
 import { atomWithLazy } from "jotai/utils";
+import { normalizeArchiveSortKey } from "../utils/archiveSortShortcut";
 
-export const ARCHIVE_SORT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
-export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 1_000;
-export type ArchiveSortKey = (typeof ARCHIVE_SORT_KEYS)[number];
-export type ArchiveSortDestinations = Partial<Record<ArchiveSortKey, string>>;
-type ArchiveSortConfig = Partial<Record<string, ArchiveSortDestinations>>;
+const DEFAULT_KEYS = "123456789".split("");
+export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 3_000;
+export type ArchiveSortRow = Readonly<{ key?: string; destination?: string }>;
+export const DEFAULT_ARCHIVE_SORT_ROWS: readonly ArchiveSortRow[] = DEFAULT_KEYS.map((key) => ({
+  key,
+}));
+type ArchiveSortConfig = Partial<Record<string, readonly ArchiveSortRow[]>>;
 
-const STORAGE_KEY = "magv.archiveSorting.v1";
+const STORAGE_KEY = "magv.archiveSorting.v2";
+const LEGACY_STORAGE_KEY = "magv.archiveSorting.v1";
 // 既存の表示設定を引き継ぐ。
 const LIST_VISIBILITY_STORAGE_KEY = "magv.archiveSortSidebar";
 
@@ -15,23 +19,51 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function getArchiveSortDestination(
+  rows: readonly ArchiveSortRow[] | undefined,
+  key: string,
+) {
+  return rows?.find((row) => row.key === key)?.destination;
+}
+
+function readDestination(value: unknown) {
+  return typeof value === "string" && value.startsWith("/") ? value : undefined;
+}
+
+function readRows(entries: readonly unknown[]): ArchiveSortRow[] {
+  const usedKeys = new Set<string>();
+  return DEFAULT_ARCHIVE_SORT_ROWS.map((_, index) => {
+    const entry = entries[index];
+    if (!isRecord(entry)) return {};
+
+    const key = typeof entry.key === "string" ? normalizeArchiveSortKey(entry.key) : undefined;
+    const destination = readDestination(entry.destination);
+    if (!key || usedKeys.has(key)) return destination ? { destination } : {};
+    usedKeys.add(key);
+    return destination ? { key, destination } : { key };
+  });
+}
+
 const storedConfigAtom = atomWithLazy((): ArchiveSortConfig => {
   try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}");
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const value: unknown = JSON.parse(
+      stored ?? window.localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}",
+    );
     if (!isRecord(value)) return {};
 
     const config: ArchiveSortConfig = {};
     for (const [folder, entries] of Object.entries(value)) {
-      if (!folder.startsWith("/") || !isRecord(entries)) continue;
-
-      const destinations: ArchiveSortDestinations = {};
-      for (const key of ARCHIVE_SORT_KEYS) {
-        const destination = entries[key];
-        if (typeof destination === "string" && destination.startsWith("/")) {
-          destinations[key] = destination;
-        }
+      if (!folder.startsWith("/")) continue;
+      if (stored !== null && Array.isArray(entries)) {
+        config[folder] = readRows(entries);
+      } else if (stored === null && isRecord(entries)) {
+        const rows = DEFAULT_KEYS.map((key) => {
+          const destination = readDestination(entries[key]);
+          return destination ? { key, destination } : { key };
+        });
+        if (rows.some((row) => row.destination)) config[folder] = rows;
       }
-      if (Object.keys(destinations).length > 0) config[folder] = destinations;
     }
     return config;
   } catch {
@@ -80,16 +112,16 @@ export const archiveSortListVisibleAtom = atom(
   },
 );
 
-export const setArchiveSortDestinationAtom = atom(
+export const setArchiveSortRowsAtom = atom(
   null,
-  (get, set, folder: string, key: ArchiveSortKey, destination: string | undefined) => {
+  (get, set, folder: string, nextRows: readonly ArchiveSortRow[]) => {
     const config = { ...get(storedConfigAtom) };
-    const destinations = { ...config[folder] };
-    if (destination === undefined) delete destinations[key];
-    else destinations[key] = destination;
-
-    if (Object.keys(destinations).length === 0) delete config[folder];
-    else config[folder] = destinations;
+    const rows = readRows(nextRows);
+    const isDefault = DEFAULT_ARCHIVE_SORT_ROWS.every(
+      ({ key }, index) => rows[index]?.key === key && !rows[index]?.destination,
+    );
+    if (isDefault) delete config[folder];
+    else config[folder] = rows;
 
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
     set(storedConfigAtom, config);

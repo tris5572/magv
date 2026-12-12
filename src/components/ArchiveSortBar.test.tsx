@@ -1,23 +1,23 @@
 import { createStore, Provider } from "jotai";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortListVisibleAtom,
-  type ArchiveSortDestinations,
-  type ArchiveSortKey,
+  type ArchiveSortRow,
 } from "../atoms/archiveSorting";
 import { ArchiveSortBar } from "./ArchiveSortBar";
 
-const { destinationsAtom, highlightAtom } = await vi.hoisted(async () => {
+const { rowsAtom, highlightAtom } = await vi.hoisted(async () => {
   const { atom } = await import("jotai");
   return {
-    destinationsAtom: atom<ArchiveSortDestinations | undefined>(),
-    highlightAtom: atom<{ key: ArchiveSortKey; id: number } | undefined>(),
+    rowsAtom: atom<readonly ArchiveSortRow[] | undefined>(),
+    highlightAtom: atom<{ key: string; id: number; expiresAt: number } | undefined>(),
   };
 });
 
 vi.mock("../atoms/source", () => ({
   archiveSortHighlightAtom: highlightAtom,
-  currentArchiveSortDestinationsAtom: destinationsAtom,
+  currentArchiveSortRowsAtom: rowsAtom,
 }));
 
 beforeEach(() => {
@@ -28,11 +28,14 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function renderBar(destinations?: ArchiveSortDestinations, highlightedKey?: ArchiveSortKey) {
+function renderBar(rows?: readonly ArchiveSortRow[], highlightedKey?: string) {
   const store = createStore();
   store.set(archiveSortListVisibleAtom, true);
-  store.set(destinationsAtom, destinations);
-  store.set(highlightAtom, highlightedKey ? { key: highlightedKey, id: 1 } : undefined);
+  store.set(rowsAtom, rows);
+  store.set(
+    highlightAtom,
+    highlightedKey ? { key: highlightedKey, id: 1, expiresAt: 3_000 } : undefined,
+  );
   return renderToStaticMarkup(
     <Provider store={store}>
       <ArchiveSortBar />
@@ -40,8 +43,22 @@ function renderBar(destinations?: ArchiveSortDestinations, highlightedKey?: Arch
   );
 }
 
+test("振り分けの2.5秒後に一覧を開くと、残り0.5秒から強調を再開する", () => {
+  vi.useFakeTimers();
+  try {
+    vi.advanceTimersByTime(2_500);
+    const markup = renderBar([{ key: "a", destination: "/sorted/books" }], "a");
+    expect(markup).toContain("--archive-sort-highlight-duration:500ms");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("1〜9を番号順に表示し、未登録のキーをハイフンで表示する", () => {
-  const markup = renderBar({ "2": "/sorted/読む  本", "9": "/" });
+  const rows = [...DEFAULT_ARCHIVE_SORT_ROWS];
+  rows[1] = { key: "2", destination: "/sorted/読む  本" };
+  rows[8] = { key: "9", destination: "/" };
+  const markup = renderBar(rows);
 
   expect(Array.from(markup.matchAll(/<kbd>(\d)<\/kbd>/g), (match) => match[1])).toEqual([
     "1",
@@ -60,9 +77,21 @@ test("1〜9を番号順に表示し、未登録のキーをハイフンで表示
   expect(renderBar().match(/<dd>-<\/dd>/g)).toHaveLength(9);
 });
 
-test("同じフォルダが複数のキーに割り当てられても、使ったキーの欄だけを強調する", () => {
-  const markup = renderBar({ "2": "/sorted/books", "9": "/sorted/books" }, "9");
+test("修飾キーを含む割り当てと空欄を設定順に表示し、使ったキーの欄だけを強調する", () => {
+  const markup = renderBar(
+    [
+      { key: "ctrl+shift+a", destination: "/sorted/books" },
+      {},
+      { key: "2", destination: "/sorted/books" },
+      ...DEFAULT_ARCHIVE_SORT_ROWS.slice(3),
+    ],
+    "ctrl+shift+a",
+  );
 
+  expect(
+    Array.from(markup.matchAll(/<kbd>([^<]+)<\/kbd>/g), (match) => match[1]).slice(0, 3),
+  ).toEqual(["⌃⇧A", "-", "2"]);
+  expect(markup).toContain("<dt><kbd>-</kbd></dt><dd>-</dd>");
   expect(markup.match(/class="is-highlighted"/g)).toHaveLength(1);
-  expect(markup).toContain('class="is-highlighted"><dt><kbd>9</kbd></dt><dd>books</dd>');
+  expect(markup).toContain('class="is-highlighted"><dt><kbd>⌃⇧A</kbd></dt><dd>books</dd>');
 });

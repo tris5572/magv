@@ -64,7 +64,8 @@
 }
 
 .archive-sort-settings button,
-.archive-sort-settings select {
+.archive-sort-settings select,
+.archive-sort-settings input {
   min-width: 0;
   color: inherit;
   background: #242b2d;
@@ -103,7 +104,7 @@
 
 .archive-sort-destinations li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 0.8rem;
   padding: 0.5rem 0;
@@ -113,15 +114,19 @@
   border-top: 1px solid #2a3335;
 }
 
-.archive-sort-destinations kbd {
-  display: grid;
-  place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
-  color: #b8e9e5;
-  background: #213032;
-  border: 1px solid #394e50;
-  border-radius: 0.4rem;
+.archive-sort-key,
+.archive-sort-reorder {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.archive-sort-key input {
+  width: 7rem;
+}
+
+.archive-sort-key-help {
+  margin-bottom: 0.7rem;
+  color: #aab8b9;
 }
 
 .archive-sort-destinations span {

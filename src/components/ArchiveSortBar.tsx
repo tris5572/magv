@@ -6,6 +6,7 @@ import {
   type ArchiveSortRow,
 } from "../atoms/archiveSorting";
 import { archiveSortHighlightAtom, currentArchiveSortRowsAtom } from "../atoms/source";
+import { formatArchiveSortKey } from "../utils/archiveSortShortcut";
 import "./ArchiveSortBar.css";
 
 export function ArchiveSortBar() {
@@ -60,7 +61,7 @@ function ArchiveSortDestination({ row, expiresAt }: { row: ArchiveSortRow; expir
       className={remainingMs === undefined ? undefined : "is-highlighted"}
     >
       <dt>
-        <kbd>{key ?? "-"}</kbd>
+        <kbd>{key ? formatArchiveSortKey(key) : "-"}</kbd>
       </dt>
       <dd>{name ?? "-"}</dd>
     </div>

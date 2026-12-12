@@ -659,53 +659,77 @@ describe("アーカイブの振り分け", () => {
     expect(extractArchiveImages).toHaveBeenCalledTimes(2);
   });
 
-  test.each(["9", "f"])("振り分けキー %s は通常のキー入力でのみ実行する", async (assignedKey) => {
-    vi.stubGlobal(
-      "KeyboardEvent",
-      class extends Event {
-        constructor(type: string, init: KeyboardEventInit) {
-          super(type, init);
-          Object.assign(this, { ctrlKey: false, metaKey: false, shiftKey: false }, init);
-        }
+  test.each<{ assignedKey: string; keys: KeyboardEventInit }>([
+    { assignedKey: "9", keys: { key: "9" } },
+    { assignedKey: "f", keys: { key: "F" } },
+    { assignedKey: "shift+1", keys: { key: "!", code: "Digit1", shiftKey: true } },
+    { assignedKey: "alt+0", keys: { key: "º", code: "Digit0", altKey: true } },
+    { assignedKey: "alt+e", keys: { key: "Dead", code: "KeyE", altKey: true } },
+    {
+      assignedKey: "ctrl+shift+meta+k",
+      keys: {
+        key: "K",
+        code: "KeyK",
+        ctrlKey: true,
+        shiftKey: true,
+        metaKey: true,
       },
-    );
-    class EditableElement {
-      isContentEditable = true;
-    }
-    vi.stubGlobal("HTMLElement", EditableElement);
-    const store = createStore();
-    const input = new KeyboardEvent("keydown", { key: assignedKey });
-    Object.defineProperty(input, "target", { value: new EditableElement() });
-    const press = (event: KeyboardEvent) =>
-      expect(store.set(handleEventAtom, event)).resolves.toBeUndefined();
-    const key = new KeyboardEvent("keydown", { key: assignedKey });
-    await store.set(openFileAtom, second);
-    if (assignedKey === "f") {
+    },
+  ])(
+    "振り分けキー $assignedKey は割り当てと完全に一致した場合だけ実行する",
+    async ({ assignedKey, keys }) => {
+      vi.stubGlobal(
+        "KeyboardEvent",
+        class extends Event {
+          constructor(type: string, init: KeyboardEventInit) {
+            super(type, init);
+            Object.assign(this, { ctrlKey: false, metaKey: false, shiftKey: false }, init);
+          }
+        },
+      );
+      class EditableElement {
+        isContentEditable = true;
+      }
+      vi.stubGlobal("HTMLElement", EditableElement);
+      const store = createStore();
+      const input = new KeyboardEvent("keydown", keys);
+      Object.defineProperty(input, "target", { value: new EditableElement() });
+      const press = (event: KeyboardEvent) =>
+        expect(store.set(handleEventAtom, event)).resolves.toBeUndefined();
+      const key = new KeyboardEvent("keydown", keys);
+      await store.set(openFileAtom, second);
+      if (assignedKey === "f") {
+        await press(new KeyboardEvent("keydown", { key: "f" }));
+        expect(searchAtBrowser).toHaveBeenCalledTimes(1);
+        vi.mocked(searchAtBrowser).mockClear();
+      }
+      store.set(setArchiveSortRowsAtom, "/inbox", [
+        ...DEFAULT_ARCHIVE_SORT_ROWS.slice(0, -1),
+        { key: assignedKey, destination: "/sorted" },
+      ]);
+
+      await press(input);
+      await press(new KeyboardEvent("keydown", { ...keys, repeat: true }));
+      await press(new KeyboardEvent("keydown", { ...keys, ctrlKey: !keys.ctrlKey }));
+      await press(new KeyboardEvent("keydown", { ...keys, isComposing: true }));
+      store.set(appViewMode, AppViewMode.Setting);
       await press(key);
-      expect(searchAtBrowser).toHaveBeenCalledTimes(1);
-      vi.mocked(searchAtBrowser).mockClear();
-    }
-    store.set(setArchiveSortRowsAtom, "/inbox", [
-      ...DEFAULT_ARCHIVE_SORT_ROWS.slice(0, -1),
-      { key: assignedKey, destination: "/sorted" },
-    ]);
+      store.set(appViewMode, AppViewMode.Image);
+      store.set(isOpeningRenameViewAtom, true);
+      await press(key);
+      expect(invoke).not.toHaveBeenCalled();
 
-    await press(input);
-    await press(new KeyboardEvent("keydown", { key: assignedKey, repeat: true }));
-    await press(new KeyboardEvent("keydown", { key: assignedKey, altKey: true }));
-    await press(new KeyboardEvent("keydown", { key: assignedKey, isComposing: true }));
-    store.set(appViewMode, AppViewMode.Setting);
-    await press(key);
-    store.set(appViewMode, AppViewMode.Image);
-    store.set(isOpeningRenameViewAtom, true);
-    await press(key);
-    expect(invoke).not.toHaveBeenCalled();
-
-    store.set(isOpeningRenameViewAtom, false);
-    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
-    await press(new KeyboardEvent("keydown", { key: assignedKey.toUpperCase() }));
-    expect(invoke).toHaveBeenCalledTimes(1);
-    expect(searchAtBrowser).not.toHaveBeenCalled();
-    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
-  });
+      store.set(isOpeningRenameViewAtom, false);
+      vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+      await press(key);
+      expect(invoke).toHaveBeenCalledExactlyOnceWith("move_archive", {
+        source: second,
+        destination: "/sorted/2.zip",
+        addSuffix: true,
+        expectedIdentity: `identity:${second}`,
+      });
+      expect(searchAtBrowser).not.toHaveBeenCalled();
+      expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
+    },
+  );
 });

@@ -98,3 +98,35 @@ test("永続化に失敗したときは保存済みの設定を維持する", ()
   expect(store.get(archiveSortConfigAtom)["/books"]).toEqual(rows);
   expect(createStore().get(archiveSortConfigAtom)["/books"]).toEqual(rows);
 });
+
+test("既存の単独キーと修飾キーの組み合わせを区別し、予約済みキーは割り当てない", () => {
+  data.set(
+    "magv.archiveSorting.v2",
+    JSON.stringify({
+      "/books": [{ key: "a", destination: "/bare" }, { key: "9" }],
+    }),
+  );
+  const saved = store.get(archiveSortConfigAtom)["/books"];
+  expect(saved?.slice(0, 2)).toEqual([{ key: "a", destination: "/bare" }, { key: "9" }]);
+
+  store.set(setArchiveSortRowsAtom, "/books", [
+    ...(saved?.slice(0, 2) ?? []),
+    { key: "Shift+Ctrl+A", destination: "/modified" },
+    { key: "ctrl+shift+a", destination: "/duplicate" },
+    { key: "0" },
+    { key: "alt+0", destination: "/zero" },
+    { key: "meta+w" },
+    { key: "ctrl+ctrl+a" },
+  ]);
+  expect(createStore().get(archiveSortConfigAtom)["/books"]).toEqual([
+    { key: "a", destination: "/bare" },
+    { key: "9" },
+    { key: "ctrl+shift+a", destination: "/modified" },
+    { destination: "/duplicate" },
+    {},
+    { key: "alt+0", destination: "/zero" },
+    {},
+    {},
+    {},
+  ]);
+});

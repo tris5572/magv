@@ -77,23 +77,21 @@ test("1〜9を番号順に表示し、未登録のキーをハイフンで表示
   expect(renderBar().match(/<dd>-<\/dd>/g)).toHaveLength(9);
 });
 
-test("英字と空欄を設定の順序で表示し、使ったキーの欄だけを強調する", () => {
+test("修飾キーを含む割り当てと空欄を設定順に表示し、使ったキーの欄だけを強調する", () => {
   const markup = renderBar(
     [
-      { key: "a", destination: "/sorted/books" },
+      { key: "ctrl+shift+a", destination: "/sorted/books" },
       {},
       { key: "2", destination: "/sorted/books" },
       ...DEFAULT_ARCHIVE_SORT_ROWS.slice(3),
     ],
-    "a",
+    "ctrl+shift+a",
   );
 
-  expect(Array.from(markup.matchAll(/<kbd>(.)<\/kbd>/g), (match) => match[1]).slice(0, 3)).toEqual([
-    "a",
-    "-",
-    "2",
-  ]);
+  expect(
+    Array.from(markup.matchAll(/<kbd>([^<]+)<\/kbd>/g), (match) => match[1]).slice(0, 3),
+  ).toEqual(["⌃⇧A", "-", "2"]);
   expect(markup).toContain("<dt><kbd>-</kbd></dt><dd>-</dd>");
   expect(markup.match(/class="is-highlighted"/g)).toHaveLength(1);
-  expect(markup).toContain('class="is-highlighted"><dt><kbd>a</kbd></dt><dd>books</dd>');
+  expect(markup).toContain('class="is-highlighted"><dt><kbd>⌃⇧A</kbd></dt><dd>books</dd>');
 });

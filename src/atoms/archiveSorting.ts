@@ -1,8 +1,8 @@
 import { atom } from "jotai";
 import { atomWithLazy } from "jotai/utils";
+import { normalizeArchiveSortKey } from "../utils/archiveSortShortcut";
 
 const DEFAULT_KEYS = "123456789".split("");
-export const ARCHIVE_SORT_KEYS = [...DEFAULT_KEYS, ..."abcdefghijklmnopqrstuvwxyz".split("")];
 export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 3_000;
 export type ArchiveSortRow = Readonly<{ key?: string; destination?: string }>;
 export const DEFAULT_ARCHIVE_SORT_ROWS: readonly ArchiveSortRow[] = DEFAULT_KEYS.map((key) => ({
@@ -17,10 +17,6 @@ const LIST_VISIBILITY_STORAGE_KEY = "magv.archiveSortSidebar";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function normalizeArchiveSortKey(key: string) {
-  return key.length === 1 && /^[1-9a-z]$/i.test(key) ? key.toLowerCase() : undefined;
 }
 
 export function getArchiveSortDestination(

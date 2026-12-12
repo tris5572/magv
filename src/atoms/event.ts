@@ -2,6 +2,7 @@ import { atom } from "jotai";
 import { AppViewMode } from "../types/app";
 import { type KeyboardConfig } from "../types/config";
 import { AppEvent } from "../types/event";
+import { archiveSortKeyFromEvent } from "../utils/archiveSortShortcut";
 import { getHorizontalSwitchEvent } from "../utils/event";
 import {
   appViewMode,
@@ -10,7 +11,7 @@ import {
   appModeAtom,
   pageDirectionAtom,
 } from "./app";
-import { getArchiveSortDestination, normalizeArchiveSortKey } from "./archiveSorting";
+import { getArchiveSortDestination } from "./archiveSorting";
 import { keyboardConfigAtom } from "./config";
 import { archiveSortShortcutAtom, currentArchiveSortRowsAtom, handleAppEvent } from "./source";
 
@@ -35,7 +36,7 @@ export const handleEventAtom = atom<
   const pageDirection = get(pageDirectionAtom);
 
   if (event instanceof KeyboardEvent) {
-    const sortKey = event.key === "0" ? "0" : normalizeArchiveSortKey(event.key);
+    const sortKey = archiveSortKeyFromEvent(event);
     if (
       sortKey &&
       (sortKey === "0" || getArchiveSortDestination(get(currentArchiveSortRowsAtom), sortKey))
@@ -76,7 +77,6 @@ export const handleEventAtom = atom<
 
 function canSortWithShortcut(event: KeyboardEvent): boolean {
   if (event.repeat || event.isComposing || event.defaultPrevented) return false;
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
   const target = event.target;
   return !(
     target instanceof HTMLElement &&

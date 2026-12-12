@@ -1,9 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { appViewMode } from "../atoms/app";
 import {
-  ARCHIVE_SORT_KEYS,
   DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortConfigAtom,
   setArchiveSortRowsAtom,
@@ -11,6 +10,11 @@ import {
 } from "../atoms/archiveSorting";
 import { openingFolderPathAtom } from "../atoms/source";
 import { AppViewMode } from "../types/app";
+import {
+  archiveSortKeyFromEvent,
+  formatArchiveSortKey,
+  normalizeArchiveSortKey,
+} from "../utils/archiveSortShortcut";
 import "./ArchiveSortSettings.css";
 
 export function ArchiveSortSettings() {
@@ -39,7 +43,6 @@ function SettingsDialog() {
     Boolean,
   );
   const rows = config[folder] ?? DEFAULT_ARCHIVE_SORT_ROWS;
-  const assignedKeys = new Set(rows.map((row) => row.key));
 
   function close() {
     if (!isPicking) setViewMode(AppViewMode.Image);
@@ -60,6 +63,24 @@ function SettingsDialog() {
     saveRows(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...changes } : row)));
   }
 
+  function recordKey(event: KeyboardEvent<HTMLInputElement>, index: number) {
+    if (event.key === "Tab" || event.key === "Escape") return;
+    event.preventDefault();
+    if (event.repeat || event.nativeEvent.isComposing) return;
+
+    const key = archiveSortKeyFromEvent(event);
+    if (!key) return;
+    if (!normalizeArchiveSortKey(key)) {
+      setError("このキーの組み合わせはアプリの操作に使われている。");
+      return;
+    }
+    if (rows.some((row, rowIndex) => rowIndex !== index && row.key === key)) {
+      setError("このキーの組み合わせは別の行に設定済み。");
+      return;
+    }
+    updateRow(index, { key });
+  }
+
   function moveRow(index: number, offset: -1 | 1) {
     const nextRows = [...rows];
     const target = index + offset;
@@ -70,7 +91,7 @@ function SettingsDialog() {
     const row = rowsRef.current?.children[target];
     const buttons = row?.querySelectorAll<HTMLButtonElement>(".archive-sort-reorder button");
     const sameDirection = buttons?.[offset === -1 ? 0 : 1];
-    const focusTarget = sameDirection?.disabled ? row?.querySelector("select") : sameDirection;
+    const focusTarget = sameDirection?.disabled ? row?.querySelector("input") : sameDirection;
     focusTarget?.focus();
   }
 
@@ -140,29 +161,34 @@ function SettingsDialog() {
         {folder && (
           <section aria-labelledby="archive-sort-destination-title">
             <h2 id="archive-sort-destination-title">キーごとの移動先</h2>
+            <p id="archive-sort-key-help" className="archive-sort-key-help">
+              キー欄を選び、使いたい英数字を押す。Shift・Control・Option・Command
+              も組み合わせられる。
+            </p>
             <ol ref={rowsRef} className="archive-sort-destinations">
               {rows.map(({ key, destination }, index) => {
                 const label = `${index + 1} 行目`;
                 return (
                   <li key={index}>
-                    <select
-                      aria-label={`${label}のキー`}
-                      value={key ?? ""}
-                      onChange={(event) =>
-                        updateRow(index, { key: event.currentTarget.value || undefined })
-                      }
-                    >
-                      <option value="">未設定</option>
-                      {ARCHIVE_SORT_KEYS.map((option) => (
-                        <option
-                          key={option}
-                          value={option}
-                          disabled={option !== key && assignedKeys.has(option)}
-                        >
-                          {option}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="archive-sort-key">
+                      <input
+                        aria-label={`${label}のキー`}
+                        aria-describedby="archive-sort-key-help"
+                        value={key ? formatArchiveSortKey(key) : ""}
+                        placeholder="未設定"
+                        readOnly
+                        onKeyDown={(event) => recordKey(event, index)}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`${label}のキーを解除`}
+                        title="キーを解除"
+                        disabled={!key}
+                        onClick={() => updateRow(index, { key: undefined })}
+                      >
+                        ×
+                      </button>
+                    </div>
                     <span title={destination} className={destination ? "" : "archive-sort-muted"}>
                       {destination ?? "未設定"}
                     </span>

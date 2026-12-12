@@ -477,10 +477,7 @@ describe("アーカイブの振り分け", () => {
 
     vi.mocked(getFileList).mockResolvedValue([first, third]);
     await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
-    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2_.zip");
-    expect(store.get(openingImageIndexAtom)).toBe(1);
-    await store.set(revealInFinderAtom);
-    expect(revealItemInDir).toHaveBeenLastCalledWith([moved]);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("1.zip");
     await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
     const thirdPage = store.get(viewingImageAtom);
@@ -549,6 +546,31 @@ describe("アーカイブの振り分け", () => {
     }
   });
 
+  test("C の振り分け後は D を開き、上下どちらからも B と D の間で C を飛ばす", async () => {
+    const store = createStore();
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
+    vi.mocked(getFileList).mockResolvedValue(
+      ["A", "B", "C", "D", "E"].map((name) => `/inbox/${name}.zip`),
+    );
+    vi.mocked(invoke).mockResolvedValueOnce(["/sorted/C.zip", "id"]);
+    await store.set(openFileAtom, "/inbox/C.zip");
+    await store.set(archiveSortShortcutAtom, "1");
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("D.zip");
+
+    const up = AppEvent.SWITCH_PREV_SOURCE;
+    const down = AppEvent.SWITCH_NEXT_SOURCE;
+    for (const [event, name] of [
+      [up, "B"],
+      [down, "D"],
+      [down, "E"],
+      [up, "D"],
+      [up, "B"],
+    ] as const) {
+      await store.set(handleAppEvent, event);
+      expect(nativeWindow.setTitle).toHaveBeenLastCalledWith(`${name}.zip`);
+    }
+  });
+
   test("連続で振り分ける際は移動済みの項目を飛ばし、末尾では現在のページを保持する", async () => {
     const store = createStore();
     store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
@@ -559,7 +581,6 @@ describe("アーカイブの振り分け", () => {
 
     await store.set(openFileAtom, second);
     await store.set(archiveSortShortcutAtom, "1");
-    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
     await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("1.zip");
 
@@ -574,6 +595,8 @@ describe("アーカイブの振り分け", () => {
       ["move_archive", expect.objectContaining({ source: third })],
     ]);
     expect(store.get(viewingImageAtom)).toBe(lastPage);
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenLastCalledWith(["/sorted/3.zip"]);
     expect(store.get(logMessageAtom)).toBe("");
     expect(store.get(archiveSortErrorAtom)).toBeUndefined();
   });

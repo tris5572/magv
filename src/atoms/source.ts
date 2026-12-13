@@ -1077,20 +1077,21 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortT
       set($archiveSortHighlightAtom, { id: previousHighlight.id });
     }
 
-    if (undo || !sequence) return;
-    const nextPath = get($sourceNeighborsAtom).next;
+    const nextPath = undo ? to : get($sourceNeighborsAtom).next;
     if (!nextPath) return;
 
-    const reportNextArchiveError = (error: unknown) => {
+    const reportOpenError = (error: unknown) => {
       const reason = error instanceof Error ? error.message : String(error);
-      set(setArchiveSortErrorAtom, `次のアーカイブを開けなかった。\n${reason}`);
+      const targetName = undo ? "元に戻したアーカイブ" : "次のアーカイブ";
+      set(setArchiveSortErrorAtom, `${targetName}を開けなかった。\n${reason}`);
     };
     await set(
       loadSourceAtom,
       nextPath,
-      { focusWindow: false, archiveSequence: get($archiveSequenceAtom) },
-      reportNextArchiveError,
-    ).catch(reportNextArchiveError);
+      // 取り消し時は元フォルダを再読込し、最新の並びで前後移動する。
+      { focusWindow: false, archiveSequence: undo ? undefined : get($archiveSequenceAtom) },
+      reportOpenError,
+    ).catch(reportOpenError);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     set(

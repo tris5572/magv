@@ -465,7 +465,7 @@ describe("アーカイブの振り分け", () => {
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
   });
 
-  test("振り分け後に次のアーカイブを表示し、別のアーカイブから直前の移動を取り消せる", async () => {
+  test("振り分け後に次のアーカイブを表示し、取り消すと元のページを開いて最新の一覧で前後移動する", async () => {
     const store = createStore();
     store.set(singleOrDoubleAtom, "single");
     store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
@@ -501,7 +501,9 @@ describe("アーカイブの振り分け", () => {
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("1.zip");
     await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("3.zip");
-    const thirdPage = store.get(viewingImageAtom);
+    expect(getFileList).toHaveBeenCalledTimes(1);
+
+    vi.mocked(getFileList).mockResolvedValue(["/inbox/1a.zip", second, "/inbox/2a.zip"]);
 
     vi.mocked(invoke).mockResolvedValueOnce([second, "id"]);
     await store.set(archiveSortShortcutAtom, "0");
@@ -514,13 +516,35 @@ describe("アーカイブの振り分け", () => {
       addSuffix: false,
       expectedIdentity: "id",
     });
-    expect(store.get(viewingImageAtom)).toBe(thirdPage);
-    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
+    expect(getFileList).toHaveBeenLastCalledWith(second, "archive");
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
     expect(store.get(openingImageIndexAtom)).toBe(1);
     await store.set(archiveSortShortcutAtom, "0");
     expect(invoke).toHaveBeenCalledTimes(2);
-    expect(getFileList).toHaveBeenCalledTimes(1);
+    expect(getFileList).toHaveBeenCalledTimes(2);
+
+    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("1a.zip");
+    await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
+    await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2a.zip");
+  });
+
+  test("取り消し後に一覧を取得できない場合は開く処理の失敗を通知し、再移動しない", async () => {
+    const store = createStore();
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
+    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]).mockResolvedValueOnce([second, "id"]);
+    await store.set(openFileAtom, second);
+    await store.set(archiveSortShortcutAtom, "1");
+
+    vi.mocked(getFileList).mockRejectedValueOnce(new Error("一覧取得失敗"));
+    await store.set(archiveSortShortcutAtom, "0");
+    expect(store.get(archiveSortErrorAtom)).toBe(
+      "元に戻したアーカイブを開けなかった。\n一覧取得失敗",
+    );
+    await store.set(archiveSortShortcutAtom, "0");
+    expect(invoke).toHaveBeenCalledTimes(2);
   });
 
   test("同じキーでの連続した移動でも、最後の移動から3秒間強調し直す", async () => {

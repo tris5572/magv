@@ -1,7 +1,6 @@
 .archive-sort-bar {
   flex: none;
   min-width: 0;
-  padding: 0.5rem 0.4rem;
   background: #161a1b;
   color: #eef2f2;
   border-bottom: 1px solid #333c3e;
@@ -35,7 +34,7 @@
 
 .archive-sort-bar button > span {
   display: block;
-  padding: 0 0.3rem;
+  padding: 0.5rem 0.3rem;
   pointer-events: none;
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "magv"
-version = "0.10.0"
+version = "0.11.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -30,14 +30,13 @@ block2 = "0.6"
 libc = "0.2"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
-    "NSApplication",
-    "NSCursor",
-    "NSOpenPanel",
-    "NSPanel",
-    "NSSavePanel",
-    "NSWindow",
-    "block2",
+  "NSApplication",
+  "NSCursor",
+  "NSOpenPanel",
+  "NSPanel",
+  "NSSavePanel",
+  "NSWindow",
+  "block2",
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry"] }
 tempfile = "3"
-

@@ -1,11 +1,17 @@
-import { useAtomValue } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import {
   DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortListVisibleAtom,
   type ArchiveSortRow,
 } from "../atoms/archiveSorting";
-import { archiveSortHighlightAtom, currentArchiveSortRowsAtom } from "../atoms/source";
+import { appViewMode, isOpeningRenameViewAtom } from "../atoms/app";
+import { AppViewMode } from "../types/app";
+import {
+  archiveSortShortcutAtom,
+  archiveSortHighlightAtom,
+  currentArchiveSortRowsAtom,
+} from "../atoms/source";
 import { formatArchiveSortKey } from "../utils/archiveSortShortcut";
 import "./ArchiveSortBar.css";
 
@@ -18,26 +24,45 @@ function ArchiveSortDestinationList() {
   const rows = useAtomValue(currentArchiveSortRowsAtom) ?? DEFAULT_ARCHIVE_SORT_ROWS;
   const highlight = useAtomValue(archiveSortHighlightAtom);
 
+  const sort = useSetAtom(archiveSortShortcutAtom);
+  const view = useAtomValue(appViewMode);
+  const renaming = useAtomValue(isOpeningRenameViewAtom);
+
   return (
     <aside
       className="archive-sort-bar"
       aria-label="振り分け先"
       onWheel={(event) => event.stopPropagation()}
     >
-      <dl>
+      <div>
         {rows.map((row, index) => {
-          const isHighlighted = highlight && highlight.key === row.key;
+          const isHighlighted = highlight && highlight.row === row;
           // 同じ欄への連続した移動でもアニメーションを最初から再生する。
           const rowKey = isHighlighted ? `highlight-${highlight.id}` : index;
           return (
-            <ArchiveSortDestination
-              key={rowKey}
-              row={row}
-              expiresAt={isHighlighted ? highlight.expiresAt : undefined}
-            />
+            <button
+              type="button"
+              key={index}
+              disabled={!row.destination || renaming || view !== AppViewMode.Image}
+              onClick={() => void sort(row)}
+              onMouseDown={(event) => event.preventDefault()}
+              onKeyDown={(event) => {
+                if (event.key === " " || event.key === "Enter") {
+                  event.stopPropagation();
+                  if (event.repeat) event.preventDefault();
+                }
+              }}
+              title={row.destination}
+            >
+              <ArchiveSortDestination
+                key={rowKey}
+                row={row}
+                expiresAt={isHighlighted ? highlight.expiresAt : undefined}
+              />
+            </button>
           );
         })}
-      </dl>
+      </div>
     </aside>
   );
 }
@@ -51,8 +76,7 @@ function ArchiveSortDestination({ row, expiresAt }: { row: ArchiveSortRow; expir
   );
 
   return (
-    <div
-      title={path}
+    <span
       style={
         remainingMs === undefined
           ? undefined
@@ -60,10 +84,8 @@ function ArchiveSortDestination({ row, expiresAt }: { row: ArchiveSortRow; expir
       }
       className={remainingMs === undefined ? undefined : "is-highlighted"}
     >
-      <dt>
-        <kbd>{key ? formatArchiveSortKey(key) : "-"}</kbd>
-      </dt>
-      <dd>{name ?? "-"}</dd>
-    </div>
+      <kbd>{key ? formatArchiveSortKey(key) : "-"}</kbd>
+      <span>{name ?? "-"}</span>
+    </span>
   );
 }

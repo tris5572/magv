@@ -40,7 +40,7 @@ import {
   ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
   DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortConfigAtom,
-  getArchiveSortDestination,
+  type ArchiveSortRow,
   setArchiveSortErrorAtom,
 } from "./archiveSorting";
 import { addLogMessageAtom, clearLogMessageAtom } from "./log";
@@ -54,7 +54,7 @@ type OpenSource = DataSource & { archiveFile?: PrimitiveAtom<ArchiveFile> };
 type ArchiveSequence = { folder: string; paths: string[]; preserveOrder: boolean };
 type OpenFileOptions = { focusWindow?: boolean; archiveSequence?: ArchiveSequence };
 type LastArchiveMove = { from: string; to: string; identity: string };
-type ArchiveSortHighlight = { folder: string; key: string; destination: string };
+type ArchiveSortHighlight = { folder: string; row: ArchiveSortRow };
 
 /** 振り分け後は、移動元での位置を保ったまま各ファイルの実パスを更新する。 */
 const $archiveSequenceAtom = atom<ArchiveSequence | undefined>();
@@ -133,9 +133,11 @@ export const archiveSortHighlightAtom = atom((get) => {
   const archiveFile = get($viewingArchiveFileAtom);
   if (!highlight || !archiveFile || get(archiveFile).folder !== highlight.folder) return undefined;
 
-  const destination = getArchiveSortDestination(get(currentArchiveSortRowsAtom), highlight.key);
-  if (destination !== highlight.destination) return undefined;
-  return { key: highlight.key, id, expiresAt: highlight.expiresAt };
+  const row = get(currentArchiveSortRowsAtom)?.find((item) =>
+    highlight.row.key ? item.key === highlight.row.key : item === highlight.row,
+  );
+  if (!row || row.destination !== highlight.row.destination) return undefined;
+  return { row, id, expiresAt: highlight.expiresAt };
 });
 
 /**
@@ -1009,11 +1011,13 @@ const replaceArchivePathAtom = atom(
   },
 );
 
-export const archiveSortShortcutAtom = atom(null, async (get, set, key: string) => {
+type SortTarget = string | ArchiveSortRow;
+
+export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortTarget) => {
   if (get($movingArchiveAtom) || get($sourcePathOperationsAtom) > 0) return;
 
   const source = get($openingSourceAtom);
-  const undo = key === "0";
+  const undo = target === "0";
   if (!undo && source?.archiveFile !== get($viewingArchiveFileAtom)) return;
 
   const currentFile = source?.archiveFile && get(source.archiveFile);
@@ -1026,12 +1030,17 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, key: string) 
     from = lastMove.to;
     destination = lastMove.from;
   } else {
-    const targetFolder = getArchiveSortDestination(get(currentArchiveSortRowsAtom), key);
+    const rows = get(currentArchiveSortRowsAtom);
+    const row = rows?.find((item) =>
+      typeof target === "string" ? item.key === target : item === target,
+    );
+    if (!row) return;
+    const targetFolder = row.destination;
     if (!currentFile || !targetFolder) return;
 
     from = currentFile.path;
     destination = targetFolder.replace(/\/+$/, "") + from.slice(from.lastIndexOf("/"));
-    highlight = { folder: currentFile.folder, key, destination: targetFolder };
+    highlight = { folder: currentFile.folder, row };
   }
   if (!from) return;
 

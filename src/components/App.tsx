@@ -1,5 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { listenFileDrop, syncNativeCursor } from "../api/window";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect } from "react";
 import {
@@ -40,25 +39,6 @@ const PAGE_AREA_STYLE: CSSProperties = {
   flex: 1,
   minHeight: 0,
 };
-
-let nativeCursorUpdate = Promise.resolve();
-let nativeCursorVersion = 0;
-
-/** IPC を直列化し、マウス移動後に古い非表示要求が適用されないようにする。 */
-function syncNativeCursor(hidden: boolean) {
-  if (!isTauri()) return;
-
-  const version = ++nativeCursorVersion;
-  nativeCursorUpdate = nativeCursorUpdate
-    .then(async () => {
-      if (version === nativeCursorVersion) {
-        await invoke("set_native_cursor_hidden", { hidden });
-      }
-    })
-    .catch((error: unknown) => {
-      console.warn("カーソルの表示状態を OS に反映できなかった", error);
-    });
-}
 
 /**
  * アプリのメインコンポーネント
@@ -145,8 +125,8 @@ function useEventListener() {
 
   // ファイルをドロップしたときのリスナーを設定
   useEffect(() => {
-    const unlisten = listen<{ paths: string[] }>("tauri://drag-drop", (event) => {
-      void handleDrop(event.payload.paths[0]);
+    const unlisten = listenFileDrop((paths) => {
+      void handleDrop(paths[0]);
     });
     return () => {
       void unlisten.then((f) => f());

@@ -1,4 +1,4 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { nativeWindow } from "../../api/window";
 import { atom } from "jotai";
 import { type LoadedArchive } from "../../utils/archiveCache";
 import { dirFromPath, getFileList, getPathKind, parentDirPath } from "../../utils/files";
@@ -100,11 +100,9 @@ export const loadSourceAtom = atom(
     set(stopSlideshowAtom); // スライドショーを停止する
 
     if (focusWindow) {
-      void getCurrentWindow()
-        .setFocus()
-        .catch(() => {
-          // フォーカスを取得できなくても、ファイルは開く。
-        });
+      void nativeWindow.setFocus().catch(() => {
+        // フォーカスを取得できなくても、ファイルは開く。
+      });
     }
 
     const dataSource = get($openingSourceAtom);

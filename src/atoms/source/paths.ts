@@ -1,4 +1,4 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { nativeWindow } from "../../api/window";
 import { atom, type PrimitiveAtom } from "jotai";
 import { dirFromPath } from "../../utils/files";
 import { appModeAtom } from "../app";
@@ -48,16 +48,14 @@ export const updateOpeningSourcePathAtom = atom(null, async (get, set, path: str
     // アーカイブのファイル名をウィンドウのタイトルに設定
     const archiveName = path.split("/").pop();
     if (archiveName) {
-      void getCurrentWindow()
-        .setTitle(archiveName)
-        .catch(() => {});
+      void nativeWindow.setTitle(archiveName).catch(() => {});
     }
   } else {
     // ディレクトリ名をウィンドウのタイトルに設定
     const dirPath = await dirFromPath(path);
     const dirName = dirPath.split("/").pop();
     if (dirName) {
-      void getCurrentWindow().setTitle(dirName);
+      void nativeWindow.setTitle(dirName);
     }
   }
 });

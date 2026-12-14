@@ -1,11 +1,11 @@
 import { atom } from "jotai";
 import { AppViewMode } from "../types/app";
-import { type ViewImageMode } from "../types/image";
 import {
   isFirstPageAtom as isSourceFirstPageAtom,
   isLastPageAtom as isSourceLastPageAtom,
   isOpenSourceAtom,
-} from "./source";
+} from "./source/selectors";
+export { viewingImageAtom } from "./source/state";
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 アプリケーション全体の状態を管理する atom を集めたファイル
@@ -24,15 +24,6 @@ export const appViewMode = atom<AppViewMode>(AppViewMode.Image);
  * 主にイベントをどの atom に対して発行するかを制御する
  */
 export const appModeAtom = atom<"archive" | "image">("archive");
-
-/**
- * 表示する画像の情報を保持する atom
- *
- * 見開きかどうかと、表示している画像の情報を持つ
- *
- * この atom にデータをセットすることで、表示する画像が切り替わる
- */
-export const viewingImageAtom = atom<ViewImageMode | undefined>(undefined);
 
 /**
  * リネーム入力欄を開いているかどうかの atom

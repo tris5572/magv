@@ -1,5 +1,5 @@
 import { nativeWindow } from "./testSetup";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";

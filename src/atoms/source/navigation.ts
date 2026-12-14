@@ -1,4 +1,4 @@
-import { exists } from "@tauri-apps/plugin-fs";
+import { exists } from "../../api/filesystem";
 import { atom } from "jotai";
 import { $archiveSequenceAtom, $openingSourceAtom, $openingSourcePathAtom } from "./state";
 import { $sourceNeighborsAtom } from "./selectors";

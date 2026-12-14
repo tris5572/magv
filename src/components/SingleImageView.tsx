@@ -1,4 +1,4 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc } from "../api/filesystem";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { isMagnifierEnabledAtom } from "../atoms/app";

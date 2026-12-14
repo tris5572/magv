@@ -10,8 +10,8 @@ export const nativeWindow = {
 };
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => nativeWindow }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-fs", () => ({ exists: vi.fn(async () => true), rename: vi.fn() }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
+vi.mock("../../api/filesystem", () => ({ exists: vi.fn(async () => true), rename: vi.fn() }));
+vi.mock("../../api/opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("../../utils/archive", () => ({ extractArchiveImages: vi.fn() }));
 vi.mock("../../utils/archiveMove", () => ({ readArchiveIdentity: vi.fn() }));
 vi.mock("../../utils/files", () => ({

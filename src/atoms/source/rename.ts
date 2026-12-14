@@ -1,4 +1,4 @@
-import { rename } from "@tauri-apps/plugin-fs";
+import { rename } from "../../api/filesystem";
 import { atom } from "jotai";
 import { $lastArchiveMoveAtom, $openingSourceAtom, $openingSourcePathAtom } from "./state";
 import {

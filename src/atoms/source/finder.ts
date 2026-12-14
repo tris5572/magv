@@ -1,4 +1,4 @@
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { revealItemInDir } from "../../api/opener";
 import { atom } from "jotai";
 import { addLogMessageAtom } from "../log";
 import { $viewingArchiveFileAtom, viewingImageAtom } from "./state";

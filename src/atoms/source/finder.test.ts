@@ -1,5 +1,5 @@
 import { nativeWindow } from "./testSetup";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { getImageOrientation } from "../../utils/utils";
 import { singleOrDoubleAtom, viewingImageAtom } from "../app";

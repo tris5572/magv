@@ -1,5 +1,5 @@
 import { nativeWindow } from "./testSetup";
-import { exists } from "@tauri-apps/plugin-fs";
+import { exists } from "../../api/filesystem";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";

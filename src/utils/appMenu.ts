@@ -1,5 +1,11 @@
-import type { Resource } from "@tauri-apps/api/core";
-import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import {
+  type Resource,
+  CheckMenuItem,
+  Menu,
+  MenuItem,
+  PredefinedMenuItem,
+  Submenu,
+} from "../api/menu";
 import type { createStore } from "jotai";
 import {
   appViewMode,

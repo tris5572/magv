@@ -1,5 +1,4 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { stat } from "@tauri-apps/plugin-fs";
+import { convertFileSrc, stat } from "../api/filesystem";
 import * as fflate from "fflate";
 import { createExtractorFromData } from "node-unrar-js/esm/index.esm";
 import unrarWasmUrl from "node-unrar-js/esm/js/unrar.wasm?url";

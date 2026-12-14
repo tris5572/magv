@@ -91,7 +91,7 @@ const native = vi.hoisted(() => {
   return { items, make, menu };
 });
 
-vi.mock("@tauri-apps/api/menu", () => ({
+vi.mock("../api/menu", () => ({
   Menu: { new: native.menu },
   MenuItem: { new: async (options: object) => native.make("MenuItem", options) },
   CheckMenuItem: { new: async (options: object) => native.make("Check", options) },

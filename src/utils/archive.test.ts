@@ -1,11 +1,10 @@
 // @ts-expect-error テスト実行環境の Node.js API。フロントエンドでは Node.js の型を読み込まない。
 import { readFileSync } from "node:fs";
-import { stat, type FileInfo } from "@tauri-apps/plugin-fs";
+import { stat, type FileInfo } from "../api/filesystem";
 import { strToU8, zipSync } from "fflate";
 import { extractArchiveImages } from "./archive";
 
-vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (path: string) => path }));
-vi.mock("@tauri-apps/plugin-fs", () => ({ stat: vi.fn() }));
+vi.mock("../api/filesystem", () => ({ convertFileSrc: (path: string) => path, stat: vi.fn() }));
 vi.mock("node-unrar-js/esm/js/unrar.wasm?url", () => ({ default: "test:unrar.wasm" }));
 
 const wasm = readFileSync(

@@ -1,4 +1,4 @@
-import { Menu } from "@tauri-apps/api/menu";
+import { Menu } from "../api/menu";
 import { useAtomValue, useSetAtom } from "jotai";
 import { type CSSProperties } from "react";
 import {

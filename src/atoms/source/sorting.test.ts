@@ -1,8 +1,8 @@
 import { nativeWindow, makeImages } from "./testSetup";
 import { first, second, third, moved, inboxRows } from "./sortingSetup";
 import { invoke } from "@tauri-apps/api/core";
-import { rename } from "@tauri-apps/plugin-fs";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { rename } from "../../api/filesystem";
+import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";

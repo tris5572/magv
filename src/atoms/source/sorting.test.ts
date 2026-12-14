@@ -1,12 +1,11 @@
 import { nativeWindow, makeImages } from "./testSetup";
 import { first, second, third, moved, inboxRows } from "./sortingSetup";
-import { invoke } from "@tauri-apps/api/core";
+import { readArchiveIdentity, moveArchive, type MovedArchive } from "../../api/archive";
 import { rename } from "../../api/filesystem";
 import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";
-import { readArchiveIdentity } from "../../utils/archiveMove";
 import { createExclamationAddedPath, getFileList } from "../../utils/files";
 import { singleOrDoubleAtom, viewingImageAtom } from "../app";
 import {
@@ -36,14 +35,14 @@ describe("アーカイブの振り分け", () => {
       { key: "1", destination: "/another-folder" },
       ...DEFAULT_ARCHIVE_SORT_ROWS.slice(1),
     ]);
-    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: moved, identity: "id" });
     await store.set(openFileAtom, second);
     await store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
     const page = store.get(viewingImageAtom);
 
     await store.set(archiveSortShortcutAtom, "1");
 
-    expect(invoke).toHaveBeenLastCalledWith("move_archive", {
+    expect(moveArchive).toHaveBeenLastCalledWith({
       source: second,
       destination: "/sorted/2.zip",
       addSuffix: true,
@@ -68,12 +67,12 @@ describe("アーカイブの振り分け", () => {
 
     vi.mocked(getFileList).mockResolvedValue(["/inbox/1a.zip", second, "/inbox/2a.zip"]);
 
-    vi.mocked(invoke).mockResolvedValueOnce([second, "id"]);
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: second, identity: "id" });
     await store.set(archiveSortShortcutAtom, "0");
     expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
     expect(store.get(logMessageAtom)).toBe("");
     expect(store.get(archiveSortErrorAtom)).toBeUndefined();
-    expect(invoke).toHaveBeenLastCalledWith("move_archive", {
+    expect(moveArchive).toHaveBeenLastCalledWith({
       source: moved,
       destination: second,
       addSuffix: false,
@@ -83,7 +82,7 @@ describe("アーカイブの振り分け", () => {
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
     expect(store.get(openingImageIndexAtom)).toBe(1);
     await store.set(archiveSortShortcutAtom, "0");
-    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(moveArchive).toHaveBeenCalledTimes(2);
     expect(getFileList).toHaveBeenCalledTimes(2);
 
     await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
@@ -97,7 +96,9 @@ describe("アーカイブの振り分け", () => {
   test("取り消し後に一覧を取得できない場合は開く処理の失敗を通知し、再移動しない", async () => {
     const store = createStore();
     store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
-    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]).mockResolvedValueOnce([second, "id"]);
+    vi.mocked(moveArchive)
+      .mockResolvedValueOnce({ path: moved, identity: "id" })
+      .mockResolvedValueOnce({ path: second, identity: "id" });
     await store.set(openFileAtom, second);
     await store.set(archiveSortShortcutAtom, "1");
 
@@ -107,7 +108,7 @@ describe("アーカイブの振り分け", () => {
       "元に戻したアーカイブを開けなかった。\n一覧取得失敗",
     );
     await store.set(archiveSortShortcutAtom, "0");
-    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(moveArchive).toHaveBeenCalledTimes(2);
   });
 
   test("C の振り分け後は D を開き、上下どちらからも B と D の間で C を飛ばす", async () => {
@@ -116,7 +117,7 @@ describe("アーカイブの振り分け", () => {
     vi.mocked(getFileList).mockResolvedValue(
       ["A", "B", "C", "D", "E"].map((name) => `/inbox/${name}.zip`),
     );
-    vi.mocked(invoke).mockResolvedValueOnce(["/sorted/C.zip", "id"]);
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: "/sorted/C.zip", identity: "id" });
     await store.set(openFileAtom, "/inbox/C.zip");
     await store.set(archiveSortShortcutAtom, "1");
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("D.zip");
@@ -138,10 +139,10 @@ describe("アーカイブの振り分け", () => {
   test("連続で振り分ける際は移動済みの項目を飛ばし、末尾では現在のページを保持する", async () => {
     const store = createStore();
     store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
-    vi.mocked(invoke)
-      .mockResolvedValueOnce([moved, "second-id"])
-      .mockResolvedValueOnce(["/sorted/1.zip", "first-id"])
-      .mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
+    vi.mocked(moveArchive)
+      .mockResolvedValueOnce({ path: moved, identity: "second-id" })
+      .mockResolvedValueOnce({ path: "/sorted/1.zip", identity: "first-id" })
+      .mockResolvedValueOnce({ path: "/sorted/3.zip", identity: "third-id" });
 
     await store.set(openFileAtom, second);
     await store.set(archiveSortShortcutAtom, "1");
@@ -153,10 +154,10 @@ describe("アーカイブの振り分け", () => {
     const lastPage = store.get(viewingImageAtom);
     await store.set(archiveSortShortcutAtom, "1");
 
-    expect(vi.mocked(invoke).mock.calls).toEqual([
-      ["move_archive", expect.objectContaining({ source: second })],
-      ["move_archive", expect.objectContaining({ source: first })],
-      ["move_archive", expect.objectContaining({ source: third })],
+    expect(vi.mocked(moveArchive).mock.calls).toEqual([
+      [expect.objectContaining({ source: second })],
+      [expect.objectContaining({ source: first })],
+      [expect.objectContaining({ source: third })],
     ]);
     expect(store.get(viewingImageAtom)).toBe(lastPage);
     await store.set(revealInFinderAtom);
@@ -172,7 +173,9 @@ describe("アーカイブの振り分け", () => {
       if (path === third) throw new Error("破損したアーカイブ");
       return makeImages();
     });
-    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]).mockResolvedValueOnce([second, "id"]);
+    vi.mocked(moveArchive)
+      .mockResolvedValueOnce({ path: moved, identity: "id" })
+      .mockResolvedValueOnce({ path: second, identity: "id" });
     await store.set(openFileAtom, second);
     const page = store.get(viewingImageAtom);
 
@@ -198,15 +201,14 @@ describe("アーカイブの振り分け", () => {
     try {
       await vi.waitFor(() => expect(rename).toHaveBeenCalledWith(second, "/inbox/!2.zip"));
       await store.set(archiveSortShortcutAtom, "1");
-      expect(invoke).not.toHaveBeenCalled();
+      expect(moveArchive).not.toHaveBeenCalled();
     } finally {
       renaming.reject(new Error("rename failed"));
       await expect(pending).rejects.toThrow("rename failed");
     }
-    vi.mocked(invoke).mockRejectedValueOnce("移動先がない");
+    vi.mocked(moveArchive).mockRejectedValueOnce("移動先がない");
     await store.set(archiveSortShortcutAtom, "1");
-    expect(invoke).toHaveBeenCalledWith(
-      "move_archive",
+    expect(moveArchive).toHaveBeenCalledWith(
       expect.objectContaining({
         source: second,
         expectedIdentity: `identity:${second}`,
@@ -218,22 +220,22 @@ describe("アーカイブの振り分け", () => {
     const store = createStore();
     const source = "/inbox/busy.zip";
     const destination = "/sorted/busy.zip";
-    const moving = Promise.withResolvers<[string, string]>();
+    const moving = Promise.withResolvers<MovedArchive>();
     store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
-    vi.mocked(invoke).mockReturnValueOnce(moving.promise);
+    vi.mocked(moveArchive).mockReturnValueOnce(moving.promise);
     await store.set(openFileAtom, source);
     const pending = store.set(archiveSortShortcutAtom, "1");
     try {
       await store.set(archiveSortShortcutAtom, "1");
       await store.set(openFileAtom, third);
-      expect(invoke).toHaveBeenCalledTimes(1);
+      expect(moveArchive).toHaveBeenCalledTimes(1);
       expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("busy.zip");
     } finally {
-      moving.resolve([destination, "id"]);
+      moving.resolve({ path: destination, identity: "id" });
       await pending;
     }
 
-    vi.mocked(invoke).mockRejectedValueOnce("復元先に同名の項目がある");
+    vi.mocked(moveArchive).mockRejectedValueOnce("復元先に同名の項目がある");
     await store.set(archiveSortShortcutAtom, "0");
     expect(store.get(logMessageAtom)).toBe("");
     expect(store.get(archiveSortErrorAtom)).toBe(
@@ -242,12 +244,12 @@ describe("アーカイブの振り分け", () => {
     await store.set(revealInFinderAtom);
     expect(revealItemInDir).toHaveBeenLastCalledWith([destination]);
 
-    vi.mocked(invoke).mockResolvedValueOnce([source, "id"]);
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: source, identity: "id" });
     await store.set(archiveSortShortcutAtom, "0");
     expect(store.get(archiveSortErrorAtom)).toBeUndefined();
     await store.set(revealInFinderAtom);
     expect(revealItemInDir).toHaveBeenLastCalledWith([source]);
-    expect(invoke).toHaveBeenCalledTimes(3);
+    expect(moveArchive).toHaveBeenCalledTimes(3);
   });
 
   test("同じパスのアーカイブが入れ替わった場合も、最後に表示した内容の識別子で移動を要求する", async () => {
@@ -256,11 +258,10 @@ describe("アーカイブの振り分け", () => {
     store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
     await store.set(openFileAtom, path);
     vi.mocked(readArchiveIdentity).mockResolvedValue("new identity");
-    vi.mocked(invoke).mockRejectedValueOnce("閲覧時から移動元のファイルが変更されている");
+    vi.mocked(moveArchive).mockRejectedValueOnce("閲覧時から移動元のファイルが変更されている");
 
     await store.set(archiveSortShortcutAtom, "1");
-    expect(invoke).toHaveBeenLastCalledWith(
-      "move_archive",
+    expect(moveArchive).toHaveBeenLastCalledWith(
       expect.objectContaining({ source: path, expectedIdentity: `identity:${path}` }),
     );
     expect(store.get(logMessageAtom)).toBe("");

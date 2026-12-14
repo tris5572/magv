@@ -1,6 +1,6 @@
 import { nativeWindow } from "./testSetup";
 import { first, second, moved, inboxRows } from "./sortingSetup";
-import { invoke } from "@tauri-apps/api/core";
+import { moveArchive, type MovedArchive } from "../../api/archive";
 import { createStore } from "jotai";
 import { getImageOrientation } from "../../utils/utils";
 import { DEFAULT_ARCHIVE_SORT_ROWS, setArchiveSortRowsAtom } from "../archiveSorting";
@@ -48,10 +48,9 @@ describe("アーカイブの振り分け", () => {
     ]);
     await store.set(openFileAtom, second);
     const row = store.get(currentArchiveSortRowsAtom)![1]!;
-    vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: moved, identity: "id" });
     await store.set(archiveSortShortcutAtom, row);
-    expect(invoke).toHaveBeenLastCalledWith(
-      "move_archive",
+    expect(moveArchive).toHaveBeenLastCalledWith(
       expect.objectContaining({
         source: second,
         destination: "/sorted/2.zip",
@@ -68,17 +67,17 @@ describe("アーカイブの振り分け", () => {
 
     vi.useFakeTimers();
     try {
-      const moving = Promise.withResolvers<[string, string]>();
+      const moving = Promise.withResolvers<MovedArchive>();
       const loadingNextPage = Promise.withResolvers<void>();
       const nextOrientation = Promise.withResolvers<"portrait">();
-      vi.mocked(invoke).mockReturnValueOnce(moving.promise);
+      vi.mocked(moveArchive).mockReturnValueOnce(moving.promise);
       vi.mocked(getImageOrientation).mockImplementationOnce(() => {
         loadingNextPage.resolve();
         return nextOrientation.promise;
       });
       const pending = store.set(archiveSortShortcutAtom, "1");
       expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
-      moving.resolve(["/sorted/1.zip", "first-id"]);
+      moving.resolve({ path: "/sorted/1.zip", identity: "first-id" });
       try {
         await loadingNextPage.promise;
         expect(store.get(archiveSortHighlightAtom)).toEqual({
@@ -92,7 +91,10 @@ describe("アーカイブの振り分け", () => {
       }
 
       vi.advanceTimersByTime(2_900);
-      vi.mocked(invoke).mockResolvedValueOnce(["/sorted/2.zip", "second-id"]);
+      vi.mocked(moveArchive).mockResolvedValueOnce({
+        path: "/sorted/2.zip",
+        identity: "second-id",
+      });
       await store.set(archiveSortShortcutAtom, "1");
       expect(store.get(archiveSortHighlightAtom)).toEqual({
         row: inboxRows[0],
@@ -109,7 +111,7 @@ describe("アーカイブの振り分け", () => {
       vi.advanceTimersByTime(1);
       expect(store.get(archiveSortHighlightAtom)).toBeUndefined();
 
-      vi.mocked(invoke).mockResolvedValueOnce(["/sorted/3.zip", "third-id"]);
+      vi.mocked(moveArchive).mockResolvedValueOnce({ path: "/sorted/3.zip", identity: "third-id" });
       await store.set(archiveSortShortcutAtom, "1");
       expect(store.get(archiveSortHighlightAtom)).toEqual({
         row: inboxRows[0],

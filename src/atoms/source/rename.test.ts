@@ -4,7 +4,7 @@ import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";
-import { readArchiveIdentity } from "../../utils/archiveMove";
+import { readArchiveIdentity } from "../../api/archive";
 import {
   createExclamationAddedPath,
   createRenamedPathToExcludeExtensionName,

@@ -1,7 +1,7 @@
 import { atom } from "jotai";
 import { extractArchiveImages } from "../../utils/archive";
 import { ArchiveImageCache, type LoadedArchive } from "../../utils/archiveCache";
-import { readArchiveIdentity } from "../../utils/archiveMove";
+import { readArchiveIdentity } from "../../api/archive";
 
 /**
  * アーカイブから展開した画像一覧をパス単位で保持する atom

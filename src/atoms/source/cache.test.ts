@@ -3,7 +3,7 @@ import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { type ImageData } from "../../types/data";
 import { extractArchiveImages } from "../../utils/archive";
-import { readArchiveIdentity } from "../../utils/archiveMove";
+import { readArchiveIdentity } from "../../api/archive";
 import { getFileList } from "../../utils/files";
 import { logMessageAtom } from "../log";
 import {

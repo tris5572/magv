@@ -1,6 +1,6 @@
 import { type ImageData } from "../../types/data";
 import { extractArchiveImages } from "../../utils/archive";
-import { readArchiveIdentity } from "../../utils/archiveMove";
+import { readArchiveIdentity } from "../../api/archive";
 import { getFileList, getPathKind } from "../../utils/files";
 
 // 各テストの先頭でこのモジュールを読み込み、閲覧機能の初期化前にモックを登録する。
@@ -9,11 +9,10 @@ export const nativeWindow = {
   setFocus: vi.fn(async () => {}),
 };
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => nativeWindow }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("../../api/filesystem", () => ({ exists: vi.fn(async () => true), rename: vi.fn() }));
 vi.mock("../../api/opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("../../utils/archive", () => ({ extractArchiveImages: vi.fn() }));
-vi.mock("../../utils/archiveMove", () => ({ readArchiveIdentity: vi.fn() }));
+vi.mock("../../api/archive", () => ({ readArchiveIdentity: vi.fn(), moveArchive: vi.fn() }));
 vi.mock("../../utils/files", () => ({
   createExclamationAddedPath: vi.fn(),
   createRenamedPathToExcludeExtensionName: vi.fn(),

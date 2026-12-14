@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { moveArchive } from "../../api/archive";
 import { atom } from "jotai";
 import {
   ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
@@ -84,7 +84,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortT
   try {
     const expectedIdentity = undo ? lastMove?.identity : currentFile?.identity;
     if (!expectedIdentity) throw new Error("閲覧時のアーカイブを確認できない。");
-    const [to, identity] = await invoke<[path: string, identity: string]>("move_archive", {
+    const { path: to, identity } = await moveArchive({
       source: from,
       destination,
       addSuffix: !undo,

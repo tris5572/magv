@@ -1,6 +1,6 @@
 import { nativeWindow } from "./testSetup";
 import { second, moved } from "./sortingSetup";
-import { invoke } from "@tauri-apps/api/core";
+import { moveArchive } from "../../api/archive";
 import { createStore } from "jotai";
 import { AppViewMode } from "../../types/app";
 import { searchAtBrowser } from "../../utils/utils";
@@ -68,12 +68,12 @@ describe("アーカイブの振り分け", () => {
       store.set(appViewMode, AppViewMode.Image);
       store.set(isOpeningRenameViewAtom, true);
       await press(key);
-      expect(invoke).not.toHaveBeenCalled();
+      expect(moveArchive).not.toHaveBeenCalled();
 
       store.set(isOpeningRenameViewAtom, false);
-      vi.mocked(invoke).mockResolvedValueOnce([moved, "id"]);
+      vi.mocked(moveArchive).mockResolvedValueOnce({ path: moved, identity: "id" });
       await press(key);
-      expect(invoke).toHaveBeenCalledExactlyOnceWith("move_archive", {
+      expect(moveArchive).toHaveBeenCalledExactlyOnceWith({
         source: second,
         destination: "/sorted/2.zip",
         addSuffix: true,

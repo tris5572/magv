@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { rename } from "@tauri-apps/plugin-fs";
+import { exists, rename } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { createStore } from "jotai";
 import { AppViewMode } from "../types/app";
@@ -10,16 +10,24 @@ import { readArchiveIdentity } from "../utils/archiveMove";
 import {
   createExclamationAddedPath,
   createRenamedPathToExcludeExtensionName,
+  dirFromPath,
   getFileList,
   getPathKind,
+  parentDirPath,
 } from "../utils/files";
 import { getImageOrientation, searchAtBrowser } from "../utils/utils";
 import {
+  appModeAtom,
   appViewMode,
+  canMoveNextAtom,
+  canMovePrevAtom,
   cursorHideRequestAtom,
   isCursorVisibleAtom,
   isOpeningRenameViewAtom,
+  isSlideshowRunningAtom,
   singleOrDoubleAtom,
+  slideshowCountAtom,
+  slideshowIntervalIdAtom,
   viewingImageAtom,
 } from "./app";
 import {
@@ -57,6 +65,8 @@ vi.mock("../utils/archiveMove", () => ({ readArchiveIdentity: vi.fn() }));
 vi.mock("../utils/files", () => ({
   createExclamationAddedPath: vi.fn(),
   createRenamedPathToExcludeExtensionName: vi.fn(),
+  dirFromPath: vi.fn(),
+  parentDirPath: vi.fn(),
   getFileList: vi.fn(),
   getPathKind: vi.fn(),
   getFileNameRemovedExtension: vi.fn(),
@@ -89,6 +99,142 @@ test("アーカイブの振り分け元に、閲覧中のフォルダのパス�
   await store.set(openFileAtom, "/a.zip");
   expect(store.get(openingFolderPathAtom)).toBe("/");
 });
+
+describe("画像とフォルダの閲覧", () => {
+  const first = "/books/first";
+  const second = "/books/second";
+  const selected = first + "/02.png";
+
+  beforeEach(() => {
+    vi.mocked(getPathKind).mockImplementation(async (path) =>
+      path.endsWith(".png") ? "image" : "directory",
+    );
+    vi.mocked(dirFromPath).mockImplementation(async (path) => (path === selected ? first : path));
+    vi.mocked(parentDirPath).mockResolvedValue("/books");
+    vi.mocked(getFileList).mockImplementation(async (path, kind) => {
+      if (kind === "directory" && path === "/books") return [first, second];
+      if (kind !== "image") return [];
+      if (path === first || path === selected) return [first + "/01.png", selected];
+      if (path === second) return [second + "/01.png"];
+      return [];
+    });
+  });
+
+  test("画像を直接開き、隣のフォルダから戻ると指定した画像を復元する", async () => {
+    const store = createStore();
+    await store.set(openFileAtom, first);
+    await store.set(openFileAtom, selected);
+    expect(store.get(appModeAtom)).toBe("image");
+    expect(store.get(openingFolderPathAtom)).toBe(first);
+    expect(store.get(viewingImageAtom)).toEqual({ type: "single", source: selected });
+
+    await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
+    expect(store.get(openingFolderPathAtom)).toBe(second);
+    expect(store.get(viewingImageAtom)).toEqual({ type: "single", source: second + "/01.png" });
+    await store.set(handleAppEvent, AppEvent.SWITCH_PREV_SOURCE);
+    expect(store.get(openingImageIndexAtom)).toBe(1);
+    expect(store.get(recentSourcePathListAtom)).toEqual([first, second]);
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenCalledWith([selected]);
+  });
+
+  test.each(["空", "読み取り失敗"])("%s のフォルダでは表示と履歴を維持する", async (reason) => {
+    const store = createStore();
+    await store.set(openFileAtom, selected);
+    if (reason === "読み取り失敗") {
+      vi.mocked(getFileList).mockRejectedValueOnce(new Error("read failed"));
+      await expect(store.set(openFileAtom, "/books/other")).rejects.toThrow("read failed");
+    } else {
+      await store.set(openFileAtom, "/books/other");
+    }
+    expect(store.get(openingFolderPathAtom)).toBe(first);
+    expect(store.get(viewingImageAtom)).toEqual({ type: "single", source: selected });
+    expect(store.get(recentSourcePathListAtom)).toEqual([first]);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("first");
+  });
+});
+
+test("最近開いた履歴は重複を先頭に移し、最新の20件だけを残す", async () => {
+  const store = createStore();
+  const paths = Array.from({ length: 21 }, (_, i) => `/book-${i}.zip`);
+  for (const path of paths) await store.set(openFileAtom, path);
+  expect(store.get(recentSourcePathListAtom)).toEqual(paths.slice(1).reverse());
+
+  await store.set(openFileAtom, "/book-10.zip");
+  expect(store.get(recentSourcePathListAtom)).toEqual([
+    "/book-10.zip",
+    ...paths.slice(11).reverse(),
+    ...paths.slice(1, 10).reverse(),
+  ]);
+});
+
+test("ランダム移動は現在の書庫を除外し、削除済みの候補を引いたら選び直す", async () => {
+  const store = createStore();
+  vi.mocked(getFileList).mockResolvedValue(["/a.zip", "/deleted.zip", "/b.zip"]);
+  await store.set(openFileAtom, "/a.zip");
+  vi.mocked(exists).mockImplementation(async (path) => path !== "/deleted.zip");
+  const random = vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValue(0.99);
+  try {
+    await store.set(handleAppEvent, AppEvent.SWITCH_RANDOM_SOURCE);
+  } finally {
+    random.mockRestore();
+  }
+  expect(exists).toHaveBeenNthCalledWith(1, "/deleted.zip");
+  expect(store.get(recentSourcePathListAtom)).toEqual(["/b.zip", "/a.zip"]);
+});
+
+test("展開中に書庫が差し替わった場合は結果を破棄し、再度開くと展開し直す", async () => {
+  const store = createStore();
+  await store.set(openFileAtom, "/a.zip");
+  vi.mocked(readArchiveIdentity).mockResolvedValueOnce("old").mockResolvedValue("new");
+  await store.set(openFileAtom, "/b.zip");
+  expect(store.get(logMessageAtom)).toContain("読み込み中にアーカイブが変更された");
+  expect(store.get(recentSourcePathListAtom)).toEqual(["/a.zip"]);
+  await store.set(revealInFinderAtom);
+  expect(revealItemInDir).toHaveBeenCalledWith(["/a.zip"]);
+
+  await store.set(openFileAtom, "/b.zip");
+  expect(extractArchiveImages).toHaveBeenCalledTimes(3);
+  expect(store.get(logMessageAtom)).toBe("");
+  expect(store.get(recentSourcePathListAtom)).toEqual(["/b.zip", "/a.zip"]);
+});
+
+test.each(["single", "double"] as const)(
+  "%s 表示で最終ページに到達すると自動送りと次への移動が無効になる",
+  async (mode) => {
+    const store = createStore();
+    store.set(singleOrDoubleAtom, mode);
+    vi.mocked(extractArchiveImages).mockResolvedValue(makeImages(["1", "2", "3", "4"]));
+    await store.set(openFileAtom, `/slideshow-${mode}.zip`);
+    expect(store.get(canMovePrevAtom)).toBe(false);
+    expect(store.get(canMoveNextAtom)).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      store.set(
+        slideshowIntervalIdAtom,
+        setInterval(() => {}, 100),
+      );
+      store.set(slideshowCountAtom, 500);
+      await store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+      expect(store.get(slideshowCountAtom)).toBe(0);
+      if (mode === "single") {
+        expect(store.get(isSlideshowRunningAtom)).toBe(true);
+        await store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+        expect(store.get(canMoveNextAtom)).toBe(true);
+        await store.set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
+      }
+      expect(store.get(openingImageIndexAtom)).toBe(mode === "single" ? 3 : 2);
+      expect(store.get(viewingImageAtom)?.type).toBe(mode);
+      expect(store.get(canMovePrevAtom)).toBe(true);
+      expect(store.get(canMoveNextAtom)).toBe(false);
+      expect(store.get(isSlideshowRunningAtom)).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 test("連結した全画像をページ送りし、外側のアーカイブ単位で閲覧位置を復元する", async () => {
   const store = createStore();
@@ -349,6 +495,26 @@ test("切り替え前のページ読み込みが遅れても、表示や Finder 
   expect(store.get(viewingImageAtom)).toBe(current);
   await store.set(revealInFinderAtom);
   expect(revealItemInDir).toHaveBeenLastCalledWith(["/book/b.rar"]);
+});
+
+test("リネーム後も新しいパスで閲覧位置と展開済み画像を再利用する", async () => {
+  const store = createStore();
+  vi.mocked(readArchiveIdentity).mockImplementation(async (path) =>
+    path === "/rename-history/other.zip" ? "other" : "book",
+  );
+  vi.mocked(createRenamedPathToExcludeExtensionName).mockResolvedValue("/rename-history/new.zip");
+  await store.set(openFileAtom, "/rename-history/old.zip");
+  await store.set(moveIndexAtom, { index: 2 });
+  await store.set(handleAppEvent, { event: AppEvent.RENAME_SOURCE, payload: "new" });
+  expect(store.get(recentSourcePathListAtom)).toEqual(["/rename-history/new.zip"]);
+  await store.set(openFileAtom, "/rename-history/other.zip");
+  await store.set(openFileAtom, "/rename-history/new.zip");
+  expect(store.get(openingImageIndexAtom)).toBe(2);
+  expect(store.get(recentSourcePathListAtom)).toEqual([
+    "/rename-history/new.zip",
+    "/rename-history/other.zip",
+  ]);
+  expect(extractArchiveImages).toHaveBeenCalledTimes(2);
 });
 
 test("名前入力と先頭への記号付与のどちらでも、リネーム後の書庫を選択する", async () => {
@@ -679,6 +845,33 @@ describe("アーカイブの振り分け", () => {
     );
     await store.set(archiveSortShortcutAtom, "0");
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
+  });
+
+  test("リネーム中の振り分けを抑止し、失敗後は元のパスで移動を要求する", async () => {
+    const store = createStore();
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
+    await store.set(openFileAtom, second);
+    const renaming = Promise.withResolvers<void>();
+    vi.mocked(createExclamationAddedPath).mockResolvedValue("/inbox/!2.zip");
+    vi.mocked(rename).mockReturnValueOnce(renaming.promise);
+    const pending = store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
+    try {
+      await vi.waitFor(() => expect(rename).toHaveBeenCalledWith(second, "/inbox/!2.zip"));
+      await store.set(archiveSortShortcutAtom, "1");
+      expect(invoke).not.toHaveBeenCalled();
+    } finally {
+      renaming.reject(new Error("rename failed"));
+      await expect(pending).rejects.toThrow("rename failed");
+    }
+    vi.mocked(invoke).mockRejectedValueOnce("移動先がない");
+    await store.set(archiveSortShortcutAtom, "1");
+    expect(invoke).toHaveBeenCalledWith(
+      "move_archive",
+      expect.objectContaining({
+        source: second,
+        expectedIdentity: `identity:${second}`,
+      }),
+    );
   });
 
   test("移動中の入力は二重実行せず、取消に失敗した場合は再試行できる", async () => {

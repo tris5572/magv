@@ -2,7 +2,9 @@ import { ArchiveImageCache, type LoadedArchive } from "./archiveCache";
 
 function archive(size: number): LoadedArchive {
   return {
-    images: [{ name: "page.png", source: new Blob([new Uint8Array(size)]), orientation: undefined }],
+    images: [
+      { name: "page.png", source: new Blob([new Uint8Array(size)]), orientation: undefined },
+    ],
     identity: "archive-id",
   };
 }

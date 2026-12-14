@@ -345,8 +345,7 @@ const loadSourceAtom = atom(
         images.push({ name, source: name, orientation: undefined });
       }
       const parent = await parentDirPath(path);
-      const siblings =
-        parent != undefined ? await getFileList(parent, "directory") : [];
+      const siblings = parent != undefined ? await getFileList(parent, "directory") : [];
       const source = { images, siblings };
 
       set($archiveSequenceAtom, undefined);
@@ -366,9 +365,11 @@ const loadSourceAtom = atom(
     set(stopSlideshowAtom); // スライドショーを停止する
 
     if (focusWindow) {
-      void getCurrentWindow().setFocus().catch(() => {
-        // フォーカスを取得できなくても、ファイルは開く。
-      });
+      void getCurrentWindow()
+        .setFocus()
+        .catch(() => {
+          // フォーカスを取得できなくても、ファイルは開く。
+        });
     }
 
     const dataSource = get($openingSourceAtom);
@@ -431,11 +432,7 @@ export const openFileAtom = atom(
  */
 export const handleAppEvent = atom(
   null,
-  async (
-    get,
-    set,
-    event: AppEvent | { event: AppEvent; payload: number | string },
-  ) => {
+  async (get, set, event: AppEvent | { event: AppEvent; payload: number | string }) => {
     const singleOrDouble = get(singleOrDoubleAtom);
 
     if (typeof event === "object") {
@@ -642,8 +639,7 @@ const moveNextPageAtom = atom(null, async (get, set) => {
 const movePrevPageAtom = atom(null, async (get, set) => {
   const index = get($openingImageIndexAtom);
   const dataSource = get($openingSourceAtom);
-  const updateData = (indexes: (number | undefined)[]) =>
-    set(updateImageDataAtom, indexes);
+  const updateData = (indexes: (number | undefined)[]) => set(updateImageDataAtom, indexes);
 
   const result = await movePrevPage({ index, dataSource, updateData });
 
@@ -785,29 +781,28 @@ const openRandomSourceAtom = atom(null, async (get, set) => {
  *
  * 呼び出し前に、開いているデータソースの種類をセットしておく必要がある
  */
-const updateOpeningSourcePathAtom = atom(
-  null,
-  async (get, set, path: string) => {
-    const appMode = get(appModeAtom);
+const updateOpeningSourcePathAtom = atom(null, async (get, set, path: string) => {
+  const appMode = get(appModeAtom);
 
-    set($openingSourcePathAtom, path);
+  set($openingSourcePathAtom, path);
 
-    if (appMode === "archive") {
-      // アーカイブのファイル名をウィンドウのタイトルに設定
-      const archiveName = path.split("/").pop();
-      if (archiveName) {
-        void getCurrentWindow().setTitle(archiveName).catch(() => {});
-      }
-    } else {
-      // ディレクトリ名をウィンドウのタイトルに設定
-      const dirPath = await dirFromPath(path);
-      const dirName = dirPath.split("/").pop();
-      if (dirName) {
-        void getCurrentWindow().setTitle(dirName);
-      }
+  if (appMode === "archive") {
+    // アーカイブのファイル名をウィンドウのタイトルに設定
+    const archiveName = path.split("/").pop();
+    if (archiveName) {
+      void getCurrentWindow()
+        .setTitle(archiveName)
+        .catch(() => {});
     }
-  },
-);
+  } else {
+    // ディレクトリ名をウィンドウのタイトルに設定
+    const dirPath = await dirFromPath(path);
+    const dirName = dirPath.split("/").pop();
+    if (dirName) {
+      void getCurrentWindow().setTitle(dirName);
+    }
+  }
+});
 
 /**
  * データソースを開いているかどうかを取得する atom
@@ -957,7 +952,10 @@ const replaceArchivePathAtom = atom(
     set,
     from: string,
     to: string,
-    { previousArchive, identity }: { previousArchive?: PrimitiveAtom<ArchiveFile>; identity?: string },
+    {
+      previousArchive,
+      identity,
+    }: { previousArchive?: PrimitiveAtom<ArchiveFile>; identity?: string },
   ) => {
     if (from === to) return;
 
@@ -1152,25 +1150,20 @@ const lastOpenIndexAtom = atom(
 /**
  * 画像を表示する前に、画像のデータを更新する atom
  */
-const updateImageDataAtom = atom(
-  null,
-  async (get, _set, targets: (number | undefined)[]) => {
-    const source = get($openingSourceAtom);
-    if (!source) {
-      return;
-    }
+const updateImageDataAtom = atom(null, async (get, _set, targets: (number | undefined)[]) => {
+  const source = get($openingSourceAtom);
+  if (!source) {
+    return;
+  }
 
-    // 当該インデックスのデータを更新する
-    for (const n of targets) {
-      if (n === undefined) {
-        continue;
-      }
-      if (source.images[n].orientation !== undefined) {
-        continue; // すでに取得済みの場合はスキップ
-      }
-      source.images[n].orientation = await getImageOrientation(
-        source.images[n].source,
-      );
+  // 当該インデックスのデータを更新する
+  for (const n of targets) {
+    if (n === undefined) {
+      continue;
     }
-  },
-);
+    if (source.images[n].orientation !== undefined) {
+      continue; // すでに取得済みの場合はスキップ
+    }
+    source.images[n].orientation = await getImageOrientation(source.images[n].source);
+  }
+});

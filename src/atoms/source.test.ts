@@ -371,27 +371,24 @@ test("名前入力と先頭への記号付与のどちらでも、リネーム�
 test.each([
   ["/b.rar", "/b.rar"],
   ["/a.zip", "/!a.zip"],
-])(
-  "リネーム中に %s を開くと Finder では %s を選択する",
-  async (openedPath, expectedPath) => {
-    const store = createStore();
-    const renaming = Promise.withResolvers<void>();
-    vi.mocked(createExclamationAddedPath).mockResolvedValue("/!a.zip");
-    vi.mocked(rename).mockReturnValueOnce(renaming.promise);
-    await store.set(openFileAtom, "/a.zip");
-    const pending = store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
-    try {
-      await vi.waitFor(() => expect(rename).toHaveBeenCalledWith("/a.zip", "/!a.zip"));
-      await store.set(openFileAtom, openedPath);
-    } finally {
-      renaming.resolve();
-      await pending;
-    }
-    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith(expectedPath.slice(1));
-    await store.set(revealInFinderAtom);
-    expect(revealItemInDir).toHaveBeenLastCalledWith([expectedPath]);
-  },
-);
+])("リネーム中に %s を開くと Finder では %s を選択する", async (openedPath, expectedPath) => {
+  const store = createStore();
+  const renaming = Promise.withResolvers<void>();
+  vi.mocked(createExclamationAddedPath).mockResolvedValue("/!a.zip");
+  vi.mocked(rename).mockReturnValueOnce(renaming.promise);
+  await store.set(openFileAtom, "/a.zip");
+  const pending = store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
+  try {
+    await vi.waitFor(() => expect(rename).toHaveBeenCalledWith("/a.zip", "/!a.zip"));
+    await store.set(openFileAtom, openedPath);
+  } finally {
+    renaming.resolve();
+    await pending;
+  }
+  expect(nativeWindow.setTitle).toHaveBeenLastCalledWith(expectedPath.slice(1));
+  await store.set(revealInFinderAtom);
+  expect(revealItemInDir).toHaveBeenLastCalledWith([expectedPath]);
+});
 
 test("Finder で開けなかった理由をログに表示する", async () => {
   const store = createStore();

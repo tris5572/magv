@@ -19,9 +19,7 @@ const HORIZONTAL_SWITCH_PAIR: [AppEvent, AppEvent][] = [
  * 反転先のイベントが存在しない場合は、渡されたイベントをそのまま返す
  */
 export function getHorizontalSwitchEvent(event: AppEvent): AppEvent {
-  const pair = HORIZONTAL_SWITCH_PAIR.find(
-    ([left, right]) => left === event || right === event,
-  );
+  const pair = HORIZONTAL_SWITCH_PAIR.find(([left, right]) => left === event || right === event);
   if (pair) {
     return pair[0] === event ? pair[1] : pair[0];
   }

@@ -11,7 +11,7 @@ import { clearLogMessageAtom } from "../log";
 import {
   $archiveSequenceAtom,
   $lastArchiveMoveAtom,
-  $openingSourceAtom,
+  $openingArchiveFileAtom,
   $viewingArchiveFileAtom,
 } from "./state";
 import { $sourceNeighborsAtom } from "./selectors";
@@ -29,14 +29,15 @@ const $archiveSortHighlightAtom = atom<{
 export const currentArchiveSortRowsAtom = atom((get) => {
   const archiveFile = get($viewingArchiveFileAtom);
   if (!archiveFile) return undefined;
-  const { folder } = get(archiveFile);
+  const { folder } = get(archiveFile).sequence;
   return get(archiveSortConfigAtom)[folder] ?? DEFAULT_ARCHIVE_SORT_ROWS;
 });
 
 export const archiveSortHighlightAtom = atom((get) => {
   const { active: highlight, id } = get($archiveSortHighlightAtom);
   const archiveFile = get($viewingArchiveFileAtom);
-  if (!highlight || !archiveFile || get(archiveFile).folder !== highlight.folder) return undefined;
+  if (!highlight || !archiveFile || get(archiveFile).sequence.folder !== highlight.folder)
+    return undefined;
 
   const row = get(currentArchiveSortRowsAtom)?.find((item) =>
     highlight.row.key ? item.key === highlight.row.key : item === highlight.row,
@@ -50,11 +51,11 @@ type SortTarget = string | ArchiveSortRow;
 export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortTarget) => {
   if (get($movingArchiveAtom) || get($sourcePathOperationsAtom) > 0) return;
 
-  const source = get($openingSourceAtom);
+  const archiveFile = get($openingArchiveFileAtom);
   const undo = target === "0";
-  if (!undo && source?.archiveFile !== get($viewingArchiveFileAtom)) return;
+  if (!undo && archiveFile !== get($viewingArchiveFileAtom)) return;
 
-  const currentFile = source?.archiveFile && get(source.archiveFile);
+  const currentFile = archiveFile && get(archiveFile);
   const lastMove = get($lastArchiveMoveAtom);
   let from: string;
   let destination: string;
@@ -74,7 +75,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortT
 
     from = currentFile.path;
     destination = targetFolder.replace(/\/+$/, "") + from.slice(from.lastIndexOf("/"));
-    highlight = { folder: currentFile.folder, row };
+    highlight = { folder: currentFile.sequence.folder, row };
   }
   if (!from) return;
 
@@ -91,11 +92,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortT
       expectedIdentity,
     });
     set($lastArchiveMoveAtom, undo ? undefined : { from, to, identity });
-    const sequence = get($archiveSequenceAtom);
-    if (from === currentFile?.path && sequence && !sequence.preserveOrder) {
-      set($archiveSequenceAtom, { ...sequence, preserveOrder: true });
-    }
-    await set(replaceArchivePathAtom, from, to, { identity });
+    set(replaceArchivePathAtom, from, to, { identity });
 
     const previousHighlight = get($archiveSortHighlightAtom);
     clearTimeout(previousHighlight.active?.timeout);

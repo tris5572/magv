@@ -38,7 +38,10 @@ export const openRandomSourceAtom = atom(null, async (get, set) => {
   if (!dataSource || !currentPath) {
     return;
   }
-  const sourceList = get($archiveSequenceAtom)?.paths ?? dataSource.siblings;
+  const sourceList =
+    dataSource.kind === "archive"
+      ? get(dataSource.archiveFile).sequence.paths
+      : dataSource.siblings;
 
   // アーカイブファイルのリストから、現在開いているファイルを取り除く
   const list = sourceList.filter((path) => path !== currentPath);

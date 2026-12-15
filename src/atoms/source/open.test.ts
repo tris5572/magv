@@ -6,9 +6,11 @@ import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";
 import { dirFromPath, getFileList, getPathKind, parentDirPath } from "../../utils/files";
-import { appModeAtom } from "../app";
 import { logMessageAtom } from "../log";
 import {
+  appModeAtom,
+  imageListAtom,
+  currentArchiveSortRowsAtom,
   viewingImageAtom,
   handleAppEvent,
   openFileAtom,
@@ -63,6 +65,45 @@ describe("画像とフォルダの閲覧", () => {
     expect(store.get(recentSourcePathListAtom)).toEqual([first, second]);
     await store.set(revealInFinderAtom);
     expect(revealItemInDir).toHaveBeenCalledWith([selected]);
+  });
+
+  test("画像の親フォルダを取得できなければ、開いていた書庫の状態を維持する", async () => {
+    const store = createStore();
+    vi.mocked(getPathKind).mockResolvedValueOnce("archive");
+    await store.set(openFileAtom, "/inbox/book.zip");
+    const images = store.get(imageListAtom);
+    const page = store.get(viewingImageAtom);
+
+    vi.mocked(dirFromPath).mockRejectedValueOnce(new Error("stat failed"));
+    await expect(store.set(openFileAtom, selected)).rejects.toThrow("stat failed");
+    expect(store.get(appModeAtom)).toBe("archive");
+    expect(store.get(openingFolderPathAtom)).toBe("/inbox");
+    expect(store.get(imageListAtom)).toEqual(images);
+    expect(store.get(viewingImageAtom)).toBe(page);
+    expect(store.get(recentSourcePathListAtom)).toEqual(["/inbox/book.zip"]);
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenLastCalledWith(["/inbox/book.zip"]);
+  });
+
+  test("書庫とフォルダを切り替えると移動先と Finder の対象も切り替わる", async () => {
+    const store = createStore();
+    await store.set(openFileAtom, first);
+    vi.mocked(getPathKind).mockResolvedValueOnce("archive");
+    vi.mocked(getFileList).mockResolvedValueOnce(["/inbox/book.zip"]);
+    await store.set(openFileAtom, "/inbox/book.zip");
+    await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
+    expect(store.get(appModeAtom)).toBe("archive");
+    expect(store.get(openingFolderPathAtom)).toBe("/inbox");
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenLastCalledWith(["/inbox/book.zip"]);
+
+    await store.set(openFileAtom, first);
+    expect(store.get(currentArchiveSortRowsAtom)).toBeUndefined();
+    await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
+    expect(store.get(appModeAtom)).toBe("image");
+    expect(store.get(openingFolderPathAtom)).toBe(second);
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenLastCalledWith([second + "/01.png"]);
   });
 
   test("ページ準備中もリネーム操作は親フォルダや表示予定の画像を変更しない", async () => {

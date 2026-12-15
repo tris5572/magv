@@ -13,13 +13,6 @@ import { AppViewMode } from "../types/app";
 export const appViewMode = atom<AppViewMode>(AppViewMode.Image);
 
 /**
- * アプリの動作モードを保持する atom
- *
- * 主にイベントをどの atom に対して発行するかを制御する
- */
-export const appModeAtom = atom<"archive" | "image">("archive");
-
-/**
  * リネーム入力欄を開いているかどうかの atom
  */
 export const isOpeningRenameViewAtom = atom<boolean>(false);

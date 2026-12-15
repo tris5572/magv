@@ -8,12 +8,16 @@ import {
   appViewMode,
   isOpeningRenameViewAtom,
   isMagnifierEnabledAtom,
-  appModeAtom,
   pageDirectionAtom,
 } from "./app";
 import { getArchiveSortDestination } from "./archiveSorting";
 import { keyboardConfigAtom } from "./config";
-import { archiveSortShortcutAtom, currentArchiveSortRowsAtom, handleAppEvent } from "./source";
+import {
+  appModeAtom,
+  archiveSortShortcutAtom,
+  currentArchiveSortRowsAtom,
+  handleAppEvent,
+} from "./source";
 
 /**
  * イベントを処理する atom

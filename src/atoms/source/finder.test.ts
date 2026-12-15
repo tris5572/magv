@@ -1,7 +1,7 @@
 import { nativeWindow } from "./testSetup";
 import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
-import { dirFromPath, getFileList, getPathKind, parentDirPath } from "../../utils/files";
+import { getFileList, getPathKind, parentDirPath } from "../../utils/files";
 import { getImageOrientation } from "../../utils/utils";
 import { singleOrDoubleAtom } from "../app";
 import { logMessageAtom } from "../log";
@@ -20,7 +20,6 @@ test("Finder では表示中の単体画像または見開きの2枚を選択す
   expect(revealItemInDir).not.toHaveBeenCalled();
 
   vi.mocked(getPathKind).mockResolvedValue("directory");
-  vi.mocked(dirFromPath).mockResolvedValue("/book");
   vi.mocked(parentDirPath).mockResolvedValue(undefined);
   vi.mocked(getFileList).mockResolvedValue(["/book/001.png", "/book/002.png", "/book/003.png"]);
   store.set(singleOrDoubleAtom, "single");

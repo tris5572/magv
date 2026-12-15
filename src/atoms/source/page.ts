@@ -64,7 +64,7 @@ export const moveIndexAtom = atom(
       }
       set($viewingPageAtom, {
         image,
-        archiveFile: dataSource.archiveFile,
+        archiveFile: dataSource.kind === "archive" ? dataSource.archiveFile : undefined,
       });
     };
 

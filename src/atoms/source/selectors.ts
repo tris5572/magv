@@ -1,20 +1,28 @@
 import { atom } from "jotai";
 import { getFileNameRemovedExtension } from "../../utils/files";
 import {
-  $archiveSequenceAtom,
+  $openingArchiveFileAtom,
   $openingSourceAtom,
   $openingImageIndexAtom,
   $openingSourcePathAtom,
-  $folderNeighborsAtom,
   viewingImageAtom,
 } from "./state";
 
-export const $sourceNeighborsAtom = atom((get) => {
-  const sequence = get($archiveSequenceAtom);
-  if (!sequence) return get($folderNeighborsAtom);
+// 未選択時の操作モードは従来どおり archive とする。
+export const appModeAtom = atom((get) =>
+  get($openingSourceAtom)?.kind === "directory" ? "image" : "archive",
+);
 
+export const $sourceNeighborsAtom = atom((get) => {
+  const source = get($openingSourceAtom);
+  if (!source) return {};
+  if (source.kind === "directory") {
+    const { siblings, path } = source;
+    const index = siblings.indexOf(path);
+    return index === -1 ? {} : { prev: siblings[index - 1], next: siblings[index + 1] };
+  }
+  const { path: current, sequence } = get(source.archiveFile);
   const { paths, folder, preserveOrder } = sequence;
-  const current = get($openingSourcePathAtom);
   const index = current ? paths.indexOf(current) : -1;
   if (index === -1) return {};
 
@@ -34,8 +42,8 @@ export function archiveFolder(path: string) {
 
 /** 振り分けの基準となるフォルダ、または画像を閲覧中のフォルダ。 */
 export const openingFolderPathAtom = atom((get) => {
-  const archiveFile = get($openingSourceAtom)?.archiveFile;
-  if (archiveFile) return get(archiveFile).folder;
+  const archiveFile = get($openingArchiveFileAtom);
+  if (archiveFile) return get(archiveFile).sequence.folder;
 
   const path = get($openingSourcePathAtom);
   return path ? path.replace(/\/+$/, "") || "/" : undefined;

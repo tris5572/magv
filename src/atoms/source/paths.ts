@@ -1,13 +1,10 @@
 import { nativeWindow } from "../../api/window";
 import { atom, type PrimitiveAtom } from "jotai";
-import { dirFromPath } from "../../utils/files";
-import { appModeAtom } from "../app";
 import {
   type ArchiveFile,
-  $archiveSequenceAtom,
+  $openingArchiveFileAtom,
   $openingSourceAtom,
   $viewingArchiveFileAtom,
-  $openingSourcePathAtom,
 } from "./state";
 import { archiveFolder } from "./selectors";
 import { replaceCachePathAtom } from "./cache";
@@ -29,41 +26,16 @@ export const runSourcePathOperationAtom = atom(
   },
 );
 
-/**
- * 現在開いているデータソースのパスをセットする atom
- *
- * データソースを新たに開いたときと、名前を変更したときに呼び出す際の共通処理として、以下の処理を行う
- *
- * - 保持しているパス情報の更新
- * - ウィンドウタイトルの更新
- *
- * 呼び出し前に、開いているデータソースの種類をセットしておく必要がある
- */
-export const updateOpeningSourcePathAtom = atom(null, async (get, set, path: string) => {
-  const appMode = get(appModeAtom);
-
-  set($openingSourcePathAtom, path);
-
-  if (appMode === "archive") {
-    // アーカイブのファイル名をウィンドウのタイトルに設定
-    const archiveName = path.split("/").pop();
-    if (archiveName) {
-      void nativeWindow.setTitle(archiveName).catch(() => {});
-    }
-  } else {
-    // ディレクトリ名をウィンドウのタイトルに設定
-    const dirPath = await dirFromPath(path);
-    const dirName = dirPath.split("/").pop();
-    if (dirName) {
-      void nativeWindow.setTitle(dirName);
-    }
-  }
-});
+/** 閲覧元のパスは画像を直接開いた場合でもフォルダを指す。 */
+export function updateWindowTitle(path: string) {
+  const name = path.replace(/\/+$/, "").split("/").pop();
+  if (name) void nativeWindow.setTitle(name).catch(() => {});
+}
 
 /** 展開済みの画像と閲覧位置を維持し、ファイルを参照するパスだけを差し替える。 */
 export const replaceArchivePathAtom = atom(
   null,
-  async (
+  (
     get,
     set,
     from: string,
@@ -71,29 +43,35 @@ export const replaceArchivePathAtom = atom(
     {
       previousArchive,
       identity,
-    }: { previousArchive?: PrimitiveAtom<ArchiveFile>; identity?: string },
+    }:
+      | { previousArchive: PrimitiveAtom<ArchiveFile>; identity?: never }
+      | { previousArchive?: never; identity: string },
   ) => {
     if (from === to) return;
 
     const currentSource = get($openingSourceAtom);
-    const currentArchive = currentSource?.archiveFile;
+    const currentArchive = get($openingArchiveFileAtom);
     const original = currentArchive ? get(currentArchive) : undefined;
     const isCurrent = original?.path === from;
-    const sequence = get($archiveSequenceAtom);
-    for (const target of [previousArchive, currentArchive, get($viewingArchiveFileAtom)]) {
+    // 取り消しでは、現在の書庫とは別の書庫のパスだけが変わる場合もある。
+    const targets = new Set([previousArchive, currentArchive, get($viewingArchiveFileAtom)]);
+    for (const target of targets) {
       if (!target) continue;
       const file = get(target);
-      if (file.path !== from) continue;
-      // 振り分け時と、元の並び順で閲覧中のリネームでは、元フォルダの割り当てを維持する。
-      const folder =
-        identity !== undefined || sequence?.preserveOrder ? file.folder : archiveFolder(to);
-      set(target, { path: to, identity: identity ?? file.identity, folder });
-    }
+      const { sequence } = file;
+      const renamed = file.path === from;
+      if (!renamed && !sequence.paths.includes(from)) continue;
 
-    if (sequence?.paths.includes(from)) {
-      set($archiveSequenceAtom, {
-        ...sequence,
-        paths: sequence.paths.map((path) => (path === from ? to : path)),
+      const preserveOrder = sequence.preserveOrder || (renamed && identity !== undefined);
+      const folder = renamed && !preserveOrder ? archiveFolder(to) : sequence.folder;
+      set(target, {
+        path: renamed ? to : file.path,
+        identity: renamed ? (identity ?? file.identity) : file.identity,
+        sequence: {
+          folder,
+          preserveOrder,
+          paths: sequence.paths.map((path) => (path === from ? to : path)),
+        },
       });
     }
     set(replaceHistoryPathAtom, from, to);
@@ -106,6 +84,6 @@ export const replaceArchivePathAtom = atom(
         ? { images: currentSource.images, identity: original.identity }
         : undefined,
     );
-    if (isCurrent) await set(updateOpeningSourcePathAtom, to);
+    if (isCurrent) updateWindowTitle(to);
   },
 );

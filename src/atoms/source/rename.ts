@@ -1,13 +1,13 @@
 import { rename } from "../../api/filesystem";
 import { atom } from "jotai";
-import { $lastArchiveMoveAtom, $openingSourceAtom } from "./state";
+import { $lastArchiveMoveAtom, $openingArchiveFileAtom } from "./state";
 import { runSourcePathOperationAtom, replaceArchivePathAtom } from "./paths";
 
 /** 名前入力と記号付与のどちらでも、画像の親フォルダは変更しない。 */
 const renameSourcePathAtom = atom(
   null,
   async (get, set, getNewPath: (path: string) => Promise<string>) => {
-    const archiveFile = get($openingSourceAtom)?.archiveFile;
+    const archiveFile = get($openingArchiveFileAtom);
     if (!archiveFile) return;
 
     const { path } = get(archiveFile);
@@ -16,7 +16,7 @@ const renameSourcePathAtom = atom(
 
     const lastMove = get($lastArchiveMoveAtom);
     if (lastMove?.to === path) set($lastArchiveMoveAtom, { ...lastMove, to: newPath });
-    await set(replaceArchivePathAtom, path, newPath, { previousArchive: archiveFile });
+    set(replaceArchivePathAtom, path, newPath, { previousArchive: archiveFile });
   },
 );
 

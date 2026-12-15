@@ -2,20 +2,19 @@ import { nativeWindow } from "../../api/window";
 import { atom } from "jotai";
 import { type LoadedArchive } from "../../utils/archiveCache";
 import { dirFromPath, getFileList, getPathKind, parentDirPath } from "../../utils/files";
-import { appModeAtom, isOpeningRenameViewAtom, stopSlideshowAtom } from "../app";
+import { isOpeningRenameViewAtom, stopSlideshowAtom } from "../app";
 import { addLogMessageAtom, clearLogMessageAtom } from "../log";
 import {
   type ArchiveFile,
   type ArchiveSequence,
-  $archiveSequenceAtom,
+  type OpenSource,
   $openingSourceAtom,
-  $folderNeighborsAtom,
 } from "./state";
 import { $sourceNeighborsAtom, archiveFolder } from "./selectors";
 import { loadArchiveImagesAtom, preloadArchiveImagesAtom } from "./cache";
 import { addRecentSourcePathAtom, lastOpenIndexAtom } from "./history";
 import { moveIndexAtom } from "./page";
-import { runSourcePathOperationAtom, updateOpeningSourcePathAtom } from "./paths";
+import { runSourcePathOperationAtom, updateWindowTitle } from "./paths";
 
 type OpenFileOptions = { focusWindow?: boolean; archiveSequence?: ArchiveSequence };
 
@@ -40,6 +39,8 @@ export const loadSourceAtom = atom(
   ) => {
     const kind = await getPathKind(path);
 
+    let source: OpenSource;
+    let openingSourcePath = path;
     if (kind === "archive") {
       let archive: LoadedArchive;
       try {
@@ -51,51 +52,36 @@ export const loadSourceAtom = atom(
         return;
       }
 
-      const fileList = archiveSequence?.paths ?? (await getFileList(path, "archive"));
-      const folder = archiveSequence?.folder ?? archiveFolder(path);
-      const source = {
-        images: archive.images,
-        siblings: fileList,
-        archiveFile: atom<ArchiveFile>({ path, identity: archive.identity, folder }),
+      const sequence = archiveSequence ?? {
+        folder: archiveFolder(path),
+        paths: await getFileList(path, "archive"),
+        preserveOrder: false,
       };
-
-      set(
-        $archiveSequenceAtom,
-        archiveSequence ?? { folder, paths: fileList, preserveOrder: false },
-      );
-      set($openingSourceAtom, source); // 初期化したデータを保持
-      set(appModeAtom, "archive");
+      source = {
+        kind: "archive",
+        images: archive.images,
+        archiveFile: atom<ArchiveFile>({ path, identity: archive.identity, sequence }),
+      };
     } else {
-      // フォルダまたは画像を開く場合
-      const fileList = await getFileList(path, "image"); // 画像ファイルの一覧を取得
+      const files = await getFileList(path, "image");
+      if (files.length === 0) return;
 
-      if (fileList.length === 0) {
-        return; // ディレクトリ内に画像ファイルがない場合は何もしない
-        // TODO: 前後のデータソースに移動後、フォルダ内に画像ファイルが存在しないときの挙動を検討
-      }
-
-      // 画像ファイル一覧を保持データへ変換
-      const images = [];
-      for (const name of fileList) {
-        images.push({ name, source: name, orientation: undefined });
-      }
       const parent = await parentDirPath(path);
       const siblings = parent != undefined ? await getFileList(parent, "directory") : [];
-      const source = { images, siblings };
-
-      set($archiveSequenceAtom, undefined);
-      set($openingSourceAtom, source); // 初期化したデータを保持
-      set(appModeAtom, "image");
+      // 画像を直接開いたときも、履歴はフォルダ単位で保持する。
+      if (kind === "image") openingSourcePath = await dirFromPath(path);
+      source = {
+        kind: "directory",
+        path: openingSourcePath,
+        siblings,
+        images: files.map((name) => ({ name, source: name, orientation: undefined })),
+      };
     }
 
-    // 保持するデータソースのパスとウィンドウのタイトルを更新
-    let openingSourcePath: string;
-    if (kind === "image") {
-      openingSourcePath = await dirFromPath(path); // 画像を開いたときは、開いたインデックスの保存のために、そのディレクトリを保存する
-    } else {
-      openingSourcePath = path;
-    }
-    await set(updateOpeningSourcePathAtom, openingSourcePath);
+    // 未対応のファイルを開いた場合は従来どおり、履歴に元のパスを残しタイトルに親フォルダを使う。
+    const titlePath = kind === undefined ? await dirFromPath(path) : openingSourcePath;
+    set($openingSourceAtom, source);
+    updateWindowTitle(titlePath);
     set(addRecentSourcePathAtom, openingSourcePath);
     set(stopSlideshowAtom); // スライドショーを停止する
 
@@ -105,17 +91,9 @@ export const loadSourceAtom = atom(
       });
     }
 
-    const dataSource = get($openingSourceAtom);
-    if (kind === "archive") {
+    if (source.kind === "archive") {
       const { prev, next } = get($sourceNeighborsAtom);
       set(preloadArchiveImagesAtom, [prev, next]);
-    } else {
-      const siblings = dataSource?.siblings ?? [];
-      const index = siblings.indexOf(openingSourcePath);
-      set(
-        $folderNeighborsAtom,
-        index === -1 ? {} : { prev: siblings[index - 1], next: siblings[index + 1] },
-      );
     }
 
     // リネームビューを閉じる
@@ -127,8 +105,7 @@ export const loadSourceAtom = atom(
     let index = get(lastOpenIndexAtom);
     // 画像を直接指定して開いた場合は、そのインデックス
     if (kind === "image") {
-      const paths = dataSource?.images.map((v) => v.source) ?? [];
-      const idx = paths.findIndex((file) => file === path);
+      const idx = source.images.findIndex((image) => image.source === path);
       if (idx !== -1) {
         index = idx;
       }

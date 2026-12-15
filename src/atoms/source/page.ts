@@ -16,7 +16,7 @@ import {
 } from "../app";
 import {
   $openingSourceAtom,
-  $viewingArchiveFileAtom,
+  $viewingPageAtom,
   $openingImageIndexAtom,
   $openingSourcePathAtom,
   viewingImageAtom,
@@ -62,8 +62,10 @@ export const moveIndexAtom = atom(
       if (hideCursor) {
         set(isCursorVisibleAtom, false);
       }
-      set($viewingArchiveFileAtom, dataSource.archiveFile);
-      set(viewingImageAtom, image);
+      set($viewingPageAtom, {
+        image,
+        archiveFile: dataSource.archiveFile,
+      });
     };
 
     set(resetSlideshowAtom); // ページ移動したため、スライドショーの経過時間をリセット。手動と自動(スライドショー)の区別なくリセットしても問題ない

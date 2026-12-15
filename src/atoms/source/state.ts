@@ -15,9 +15,6 @@ export const $lastArchiveMoveAtom = atom<LastArchiveMove | undefined>();
 /** 開いているデータソースを保持する atom */
 export const $openingSourceAtom = atom<OpenSource | undefined>(undefined);
 
-/** 表示中の画像が属するアーカイブのパスをリネーム後も参照できるようにする。 */
-export const $viewingArchiveFileAtom = atom<PrimitiveAtom<ArchiveFile> | undefined>();
-
 /**
  * 表示している画像ファイルのインデックスを保持する atom
  *
@@ -34,11 +31,8 @@ export const $openingSourcePathAtom = atom<string | undefined>();
 
 export const $folderNeighborsAtom = atom<{ prev?: string; next?: string }>({});
 
-/**
- * 表示する画像の情報を保持する atom
- *
- * 見開きかどうかと、表示している画像の情報を持つ
- *
- * この atom にデータをセットすることで、表示する画像が切り替わる
- */
-export const viewingImageAtom = atom<ViewImageMode | undefined>(undefined);
+// 次の画像の準備が終わるまでは、Finder と振り分けの対象も表示中のページに合わせる。
+type ViewingPage = { image: ViewImageMode; archiveFile: PrimitiveAtom<ArchiveFile> | undefined };
+export const $viewingPageAtom = atom<ViewingPage | undefined>();
+export const viewingImageAtom = atom((get) => get($viewingPageAtom)?.image);
+export const $viewingArchiveFileAtom = atom((get) => get($viewingPageAtom)?.archiveFile);

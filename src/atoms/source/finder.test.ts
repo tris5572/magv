@@ -1,6 +1,7 @@
 import { nativeWindow } from "./testSetup";
 import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
+import { dirFromPath, getFileList, getPathKind, parentDirPath } from "../../utils/files";
 import { getImageOrientation } from "../../utils/utils";
 import { singleOrDoubleAtom } from "../app";
 import { logMessageAtom } from "../log";
@@ -18,16 +19,18 @@ test("Finder では表示中の単体画像または見開きの2枚を選択す
   await store.set(revealInFinderAtom);
   expect(revealItemInDir).not.toHaveBeenCalled();
 
-  store.set(viewingImageAtom, { type: "single", source: "/book/001.png" });
+  vi.mocked(getPathKind).mockResolvedValue("directory");
+  vi.mocked(dirFromPath).mockResolvedValue("/book");
+  vi.mocked(parentDirPath).mockResolvedValue(undefined);
+  vi.mocked(getFileList).mockResolvedValue(["/book/001.png", "/book/002.png", "/book/003.png"]);
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, "/book");
   expect(store.get(canRevealInFinderAtom)).toBe(true);
   await store.set(revealInFinderAtom);
   expect(revealItemInDir).toHaveBeenLastCalledWith(["/book/001.png"]);
 
-  store.set(viewingImageAtom, {
-    type: "double",
-    source1: "/book/002.png",
-    source2: "/book/003.png",
-  });
+  store.set(singleOrDoubleAtom, "double");
+  await store.set(moveIndexAtom, { index: 1 });
   await store.set(revealInFinderAtom);
   expect(revealItemInDir).toHaveBeenLastCalledWith(["/book/002.png", "/book/003.png"]);
 });

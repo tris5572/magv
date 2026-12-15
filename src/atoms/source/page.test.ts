@@ -128,3 +128,55 @@ test("現在のページの表示設定を更新してもカーソルの表示�
   expect(store.get(viewingImageAtom)?.type).toBe("single");
   expect(store.get(isCursorVisibleAtom)).toBe(true);
 });
+
+test("同じ書庫で先に要求したページが遅れても画像とカーソルを戻さない", async () => {
+  const store = createStore();
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, "/book.zip");
+  const slow = Promise.withResolvers<"portrait">();
+  vi.mocked(getImageOrientation).mockReturnValueOnce(slow.promise);
+  const pending = store.set(moveIndexAtom, { index: 1 });
+  await store.set(moveIndexAtom, { index: 2 });
+  const latest = store.get(viewingImageAtom);
+  store.set(isCursorVisibleAtom, true);
+  slow.resolve("portrait");
+  await pending;
+  expect(store.get(openingImageIndexAtom)).toBe(2);
+  expect(store.get(viewingImageAtom)).toBe(latest);
+  expect(store.get(isCursorVisibleAtom)).toBe(true);
+});
+
+test.each([AppEvent.MOVE_PREV_PAGE, AppEvent.MOVE_LAST_PAGE])(
+  "%s の見開き判定中に別の書庫を開いたら移動しない",
+  async (event) => {
+    const store = createStore();
+    vi.mocked(extractArchiveImages).mockResolvedValueOnce(makeImages(["1", "2", "3", "4", "5"]));
+    await store.set(openFileAtom, "/a.zip");
+    if (event === AppEvent.MOVE_PREV_PAGE) await store.set(moveIndexAtom, { index: 4 });
+    const slow = Promise.withResolvers<"portrait">();
+    vi.mocked(getImageOrientation).mockReturnValueOnce(slow.promise);
+    const pending = store.set(handleAppEvent, event);
+    vi.mocked(extractArchiveImages).mockResolvedValueOnce(makeImages(["a", "b", "c", "d", "e"]));
+    await store.set(openFileAtom, "/b.zip");
+    const page = store.get(viewingImageAtom);
+    slow.resolve("portrait");
+    await pending;
+    expect(store.get(openingImageIndexAtom)).toBe(0);
+    expect(store.get(viewingImageAtom)).toBe(page);
+  },
+);
+
+test("同じ位置の単ページ表示に切り替えた後に古い見開き要求を反映しない", async () => {
+  const store = createStore();
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(openFileAtom, "/mode.zip");
+  store.set(singleOrDoubleAtom, "double");
+  const slow = Promise.withResolvers<"portrait">();
+  vi.mocked(getImageOrientation).mockReturnValueOnce(slow.promise);
+  const pending = store.set(handleAppEvent, AppEvent.UPDATE_PAGE);
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(handleAppEvent, AppEvent.UPDATE_PAGE);
+  slow.resolve("portrait");
+  await pending;
+  expect(store.get(viewingImageAtom)?.type).toBe("single");
+});

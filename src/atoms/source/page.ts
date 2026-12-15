@@ -23,6 +23,15 @@ import {
 } from "./state";
 import { lastOpenIndexAtom } from "./history";
 
+// インデックスが同じでも表示モードや強制単ページ指定が異なる場合がある。
+const $pageRequestAtom = atom<symbol | undefined>();
+const beginPageRequestAtom = atom(null, (get, set) => {
+  const source = get($openingSourceAtom);
+  const request = Symbol();
+  set($pageRequestAtom, request);
+  return () => get($pageRequestAtom) === request && get($openingSourceAtom) === source;
+});
+
 /**
  * 指定したインデックスのページへ移動する atom
  */
@@ -58,6 +67,7 @@ export const moveIndexAtom = atom(
       return; // 指定されたインデックスのファイルが存在しないときは何もしない
     }
 
+    const isCurrent = set(beginPageRequestAtom);
     const showPage = (image: ViewImageMode) => {
       if (hideCursor) {
         set(isCursorVisibleAtom, false);
@@ -79,8 +89,8 @@ export const moveIndexAtom = atom(
 
     // 強制的に1枚のみを表示する場合
     if (forceSingle || singleOrDouble === "single" || index2 === undefined) {
-      await set(updateImageDataAtom, [index1]);
-      if (get($openingSourceAtom) !== dataSource) return;
+      await set(updateImageDataAtom, [index1], isCurrent);
+      if (!isCurrent()) return;
 
       const blob = dataSource.images.at(index1)?.source;
       if (blob) {
@@ -105,8 +115,8 @@ export const moveIndexAtom = atom(
       return;
     }
 
-    await set(updateImageDataAtom, [index1, index2]);
-    if (get($openingSourceAtom) !== dataSource) return;
+    await set(updateImageDataAtom, [index1, index2], isCurrent);
+    if (!isCurrent()) return;
 
     // 1枚目と2枚目が両方とも縦長のときは、2枚とも表示する
     if (
@@ -151,9 +161,13 @@ export const moveNextPageAtom = atom(null, async (get, set) => {
 export const movePrevPageAtom = atom(null, async (get, set) => {
   const index = get($openingImageIndexAtom);
   const dataSource = get($openingSourceAtom);
-  const updateData = (indexes: (number | undefined)[]) => set(updateImageDataAtom, indexes);
+  if (!dataSource || index === 0) return;
+  const isCurrent = set(beginPageRequestAtom);
+  const updateData = (indexes: (number | undefined)[]) =>
+    set(updateImageDataAtom, indexes, isCurrent);
 
   const result = await movePrevPage({ index, dataSource, updateData });
+  if (!isCurrent()) return;
 
   await set(moveIndexAtom, {
     index: result?.index,
@@ -204,9 +218,12 @@ export const moveFirstPageAtom = atom(null, async (_, set) => {
 export const moveLastPageAtom = atom(null, async (get, set) => {
   const dataSource = get($openingSourceAtom);
   const singleOrDouble = get(singleOrDoubleAtom);
-  const updateData = (indexes: number[]) => set(updateImageDataAtom, indexes);
+  if (!dataSource || dataSource.images.length < 2) return;
+  const isCurrent = set(beginPageRequestAtom);
+  const updateData = (indexes: number[]) => set(updateImageDataAtom, indexes, isCurrent);
 
   const result = await moveLastPage({ dataSource, singleOrDouble, updateData });
+  if (!isCurrent()) return;
 
   await set(moveIndexAtom, { index: result });
 });
@@ -224,20 +241,31 @@ export const updatePageAtom = atom(null, async (get, set) => {
 /**
  * 画像を表示する前に、画像のデータを更新する atom
  */
-const updateImageDataAtom = atom(null, async (get, _set, targets: (number | undefined)[]) => {
-  const source = get($openingSourceAtom);
-  if (!source) {
-    return;
-  }
+const updateImageDataAtom = atom(
+  null,
+  async (get, _set, targets: (number | undefined)[], isCurrent: () => boolean) => {
+    const source = get($openingSourceAtom);
+    if (!source) {
+      return;
+    }
 
-  // 当該インデックスのデータを更新する
-  for (const n of targets) {
-    if (n === undefined) {
-      continue;
+    // 当該インデックスのデータを更新する
+    for (const n of targets) {
+      if (n === undefined) {
+        continue;
+      }
+      if (source.images[n].orientation !== undefined) {
+        continue; // すでに取得済みの場合はスキップ
+      }
+      const image = source.images[n];
+      try {
+        const orientation = await getImageOrientation(image.source);
+        if (!isCurrent()) return;
+        image.orientation = orientation;
+      } catch (error) {
+        if (isCurrent()) throw error;
+        return;
+      }
     }
-    if (source.images[n].orientation !== undefined) {
-      continue; // すでに取得済みの場合はスキップ
-    }
-    source.images[n].orientation = await getImageOrientation(source.images[n].source);
-  }
-});
+  },
+);

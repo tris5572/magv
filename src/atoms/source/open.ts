@@ -14,7 +14,11 @@ import { $sourceNeighborsAtom, archiveFolder } from "./selectors";
 import { loadArchiveImagesAtom, preloadArchiveImagesAtom } from "./cache";
 import { addRecentSourcePathAtom, lastOpenIndexAtom } from "./history";
 import { moveIndexAtom } from "./page";
-import { runSourcePathOperationAtom, updateWindowTitle } from "./paths";
+import {
+  $pendingOpenAtom,
+  $movingArchiveAtom,
+  updateWindowTitle,
+} from "./paths";
 
 type OpenFileOptions = { focusWindow?: boolean; archiveSequence?: ArchiveSequence };
 
@@ -37,7 +41,11 @@ export const loadSourceAtom = atom(
       set(addLogMessageAtom, error instanceof Error ? error.message : String(error));
     },
   ) => {
+    // 振り分け後の読み込みは移動中の排他制御下で実行される。
+    const request = get($pendingOpenAtom);
+    const isCurrent = () => get($pendingOpenAtom) === request;
     const kind = await getPathKind(path);
+    if (!isCurrent()) return;
 
     let source: OpenSource;
     let openingSourcePath = path;
@@ -48,15 +56,17 @@ export const loadSourceAtom = atom(
         if (!loaded?.images.length) throw new Error("表示可能な画像がない");
         archive = loaded;
       } catch (error) {
-        reportArchiveError(error);
+        if (isCurrent()) reportArchiveError(error);
         return;
       }
 
+      if (!isCurrent()) return;
       const sequence = archiveSequence ?? {
         folder: archiveFolder(path),
         paths: await getFileList(path, "archive"),
         preserveOrder: false,
       };
+      if (!isCurrent()) return;
       source = {
         kind: "archive",
         images: archive.images,
@@ -64,7 +74,7 @@ export const loadSourceAtom = atom(
       };
     } else {
       const files = await getFileList(path, "image");
-      if (files.length === 0) return;
+      if (!isCurrent() || files.length === 0) return;
 
       const parent = await parentDirPath(path);
       const siblings = parent != undefined ? await getFileList(parent, "directory") : [];
@@ -80,6 +90,7 @@ export const loadSourceAtom = atom(
 
     // 未対応のファイルを開いた場合は従来どおり、履歴に元のパスを残しタイトルに親フォルダを使う。
     const titlePath = kind === undefined ? await dirFromPath(path) : openingSourcePath;
+    if (!isCurrent()) return;
     set($openingSourceAtom, source);
     updateWindowTitle(titlePath);
     set(addRecentSourcePathAtom, openingSourcePath);
@@ -116,13 +127,32 @@ export const loadSourceAtom = atom(
   },
 );
 
+// ランダム移動は候補の存在確認を始めた時点で要求順を確定する。
+type ResolvePath = (isCurrent: () => boolean) => Promise<string | undefined>;
+
+export const requestOpenAtom = atom(
+  null,
+  async (get, set, target: string | ResolvePath, options: OpenFileOptions) => {
+    if (get($movingArchiveAtom)) return;
+    const request = Symbol();
+    set($pendingOpenAtom, request);
+    const isCurrent = () => get($pendingOpenAtom) === request;
+    try {
+      const path = typeof target === "string" ? target : await target(isCurrent);
+      if (!path || !isCurrent()) return;
+      set(clearLogMessageAtom);
+      await set(loadSourceAtom, path, options);
+    } catch (error) {
+      if (isCurrent()) throw error;
+    } finally {
+      if (isCurrent()) set($pendingOpenAtom, undefined);
+    }
+  },
+);
+
 export const openFileAtom = atom(
   null,
   async (_get, set, path: string | undefined, options: OpenFileOptions = {}) => {
-    if (!path) return;
-    await set(runSourcePathOperationAtom, () => {
-      set(clearLogMessageAtom);
-      return set(loadSourceAtom, path, options);
-    });
+    if (path) await set(requestOpenAtom, path, options);
   },
 );

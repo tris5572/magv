@@ -1,4 +1,4 @@
-import { nativeWindow } from "./testSetup";
+import { nativeWindow, makeImages } from "./testSetup";
 import { rename } from "../../api/filesystem";
 import { getImageOrientation } from "../../utils/utils";
 import { revealItemInDir } from "../../api/opener";
@@ -164,4 +164,45 @@ test("展開失敗時には前の表示を保持し、エラーを表示する",
   expect(store.get(viewingImageAtom)).toBe(previous);
   expect(store.get(recentSourcePathListAtom)).toEqual(["/good.zip"]);
   expect(store.get(logMessageAtom)).toContain("broken.zip/vol2.rar");
+});
+
+test.each(["成功", "失敗"])(
+  "先に要求した書庫が後から%sしても最新の表示と履歴を守る",
+  async (result) => {
+    const store = createStore();
+    const slow = Promise.withResolvers<Awaited<ReturnType<typeof extractArchiveImages>>>();
+    vi.mocked(extractArchiveImages).mockReturnValueOnce(slow.promise);
+    const first = store.set(openFileAtom, "/old.zip");
+    await vi.waitFor(() => expect(extractArchiveImages).toHaveBeenCalled());
+    await store.set(openFileAtom, "/new.zip");
+    const page = store.get(viewingImageAtom);
+    if (result === "失敗") slow.reject(new Error("古いエラー"));
+    else slow.resolve(makeImages(["old.png"]));
+    await first;
+
+    expect(store.get(logMessageAtom)).toBe("");
+    expect(store.get(viewingImageAtom)).toBe(page);
+    expect(store.get(recentSourcePathListAtom)).toEqual(["/new.zip"]);
+    expect(nativeWindow.setTitle).toHaveBeenCalledExactlyOnceWith("new.zip");
+    expect(nativeWindow.setFocus).toHaveBeenCalledTimes(1);
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenCalledWith(["/new.zip"]);
+  },
+);
+
+test("新しい書庫の展開が失敗しても古いフォルダの読み込み結果を反映しない", async () => {
+  const store = createStore();
+  await store.set(openFileAtom, "/original.zip");
+  const files = Promise.withResolvers<string[]>();
+  vi.mocked(getPathKind).mockResolvedValueOnce("directory");
+  vi.mocked(getFileList).mockReturnValueOnce(files.promise);
+  const opening = store.set(openFileAtom, "/slow");
+  await vi.waitFor(() => expect(getFileList).toHaveBeenCalledWith("/slow", "image"));
+  vi.mocked(extractArchiveImages).mockRejectedValueOnce(new Error("broken"));
+  await store.set(openFileAtom, "/broken.zip");
+  files.resolve(["/slow/1.png"]);
+  await opening;
+  expect(store.get(logMessageAtom)).toContain("broken");
+  expect(store.get(recentSourcePathListAtom)).toEqual(["/original.zip"]);
+  expect(store.get(appModeAtom)).toBe("archive");
 });

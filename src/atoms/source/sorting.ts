@@ -16,7 +16,12 @@ import {
 } from "./state";
 import { $sourceNeighborsAtom } from "./selectors";
 import { loadSourceAtom } from "./open";
-import { $movingArchiveAtom, $sourcePathOperationsAtom, replaceArchivePathAtom } from "./paths";
+import {
+  $movingArchiveAtom,
+  $pendingOpenAtom,
+  $sourcePathOperationsAtom,
+  replaceArchivePathAtom,
+} from "./paths";
 
 type ArchiveSortHighlight = { folder: string; row: ArchiveSortRow };
 
@@ -49,7 +54,7 @@ export const archiveSortHighlightAtom = atom((get) => {
 type SortTarget = string | ArchiveSortRow;
 
 export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortTarget) => {
-  if (get($movingArchiveAtom) || get($sourcePathOperationsAtom) > 0) return;
+  if (get($movingArchiveAtom) || get($pendingOpenAtom) || get($sourcePathOperationsAtom) > 0) return;
 
   const archiveFile = get($openingArchiveFileAtom);
   const undo = target === "0";

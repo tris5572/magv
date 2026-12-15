@@ -11,6 +11,7 @@ import { replaceCachePathAtom } from "./cache";
 import { replaceHistoryPathAtom } from "./history";
 
 export const $movingArchiveAtom = atom(false);
+export const $pendingOpenAtom = atom<symbol | undefined>();
 export const $sourcePathOperationsAtom = atom(0);
 
 export const runSourcePathOperationAtom = atom(

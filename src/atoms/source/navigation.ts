@@ -2,7 +2,7 @@ import { exists } from "../../api/filesystem";
 import { atom } from "jotai";
 import { $archiveSequenceAtom, $openingSourceAtom, $openingSourcePathAtom } from "./state";
 import { $sourceNeighborsAtom } from "./selectors";
-import { openFileAtom } from "./open";
+import { openFileAtom, requestOpenAtom } from "./open";
 
 const openSiblingSourceAtom = atom(null, async (get, set, path: string | undefined) => {
   const sequence = get($archiveSequenceAtom);
@@ -49,18 +49,16 @@ export const openRandomSourceAtom = atom(null, async (get, set) => {
     return; // ディレクトリ内が現在のアーカイブのみだった場合は何もしない
   }
 
-  // ランダムなファイル選択を規定回数行う
-  // ループしているのは、選んだファイルが移動・削除されている可能性があるため
-  // 回数を制限しているのは、全ファイルが削除されているような場合に無限ループになるのを防ぐため
-  let count = 0;
-  while (count < 100) {
-    count++;
-    const index = Math.floor(Math.random() * list.length);
-    const path = list[index];
-    if (path !== currentPath && (await exists(path))) {
-      await set(openSiblingSourceAtom, path);
-      return;
-    }
-  }
-  // TODO: 開けなかった場合にメッセージを表示する
+  const sequence = get($archiveSequenceAtom);
+  await set(
+    requestOpenAtom,
+    async (isCurrent) => {
+      // 削除済みの候補しか残っていない場合も有限回で打ち切る。
+      for (let count = 0; count < 100 && isCurrent(); count++) {
+        const path = list[Math.floor(Math.random() * list.length)];
+        if (await exists(path)) return path;
+      }
+    },
+    { focusWindow: false, archiveSequence: sequence?.preserveOrder ? sequence : undefined },
+  );
 });

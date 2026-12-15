@@ -67,3 +67,17 @@ test("カーソルが非表示のままでも、アーカイブ切替とその�
     expect(store.get(isCursorVisibleAtom)).toBe(false);
   }
 });
+
+test("ランダム移動の存在確認中に別の書庫を開いたら移動しない", async () => {
+  const store = createStore();
+  vi.mocked(getFileList).mockResolvedValueOnce(["/a.zip", "/b.zip"]);
+  await store.set(openFileAtom, "/a.zip");
+  const checking = Promise.withResolvers<boolean>();
+  vi.mocked(exists).mockReturnValueOnce(checking.promise);
+  const random = store.set(handleAppEvent, AppEvent.SWITCH_RANDOM_SOURCE);
+  expect(exists).toHaveBeenCalledWith("/b.zip");
+  await store.set(openFileAtom, "/new.zip");
+  checking.resolve(true);
+  await random;
+  expect(store.get(recentSourcePathListAtom)).toEqual(["/new.zip", "/a.zip"]);
+});

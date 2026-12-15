@@ -15,6 +15,7 @@ import { loadArchiveImagesAtom, preloadArchiveImagesAtom } from "./cache";
 import { addRecentSourcePathAtom, lastOpenIndexAtom } from "./history";
 import { moveIndexAtom } from "./page";
 import {
+  $renamingArchiveAtom,
   $pendingOpenAtom,
   $movingArchiveAtom,
   updateWindowTitle,
@@ -43,7 +44,10 @@ export const loadSourceAtom = atom(
   ) => {
     // 振り分け後の読み込みは移動中の排他制御下で実行される。
     const request = get($pendingOpenAtom);
-    const isCurrent = () => get($pendingOpenAtom) === request;
+    const renaming = request?.renaming;
+    const isCurrent = () =>
+      get($pendingOpenAtom) === request &&
+      (renaming?.path !== path || get(renaming.file).path === path);
     const kind = await getPathKind(path);
     if (!isCurrent()) return;
 
@@ -61,12 +65,22 @@ export const loadSourceAtom = atom(
       }
 
       if (!isCurrent()) return;
-      const sequence = archiveSequence ?? {
+      let sequence = archiveSequence ?? {
         folder: archiveFolder(path),
         paths: await getFileList(path, "archive"),
         preserveOrder: false,
       };
       if (!isCurrent()) return;
+      // 一覧取得中にリネームが完了したら、古い名前で履歴や前後の移動先を上書きしない。
+      if (renaming) {
+        const renamedPath = get(renaming.file).path;
+        if (renamedPath !== renaming.path) {
+          sequence = {
+            ...sequence,
+            paths: sequence.paths.map((item) => (item === renaming.path ? renamedPath : item)),
+          };
+        }
+      }
       source = {
         kind: "archive",
         images: archive.images,
@@ -134,15 +148,18 @@ export const requestOpenAtom = atom(
   null,
   async (get, set, target: string | ResolvePath, options: OpenFileOptions) => {
     if (get($movingArchiveAtom)) return;
-    const request = Symbol();
+    const request = { renaming: get($renamingArchiveAtom) };
     set($pendingOpenAtom, request);
     const isCurrent = () => get($pendingOpenAtom) === request;
+    let path: string | undefined;
     try {
-      const path = typeof target === "string" ? target : await target(isCurrent);
+      path = typeof target === "string" ? target : await target(isCurrent);
       if (!path || !isCurrent()) return;
       set(clearLogMessageAtom);
       await set(loadSourceAtom, path, options);
     } catch (error) {
+      const { renaming } = request;
+      if (renaming && renaming.path === path && get(renaming.file).path !== path) return;
       if (isCurrent()) throw error;
     } finally {
       if (isCurrent()) set($pendingOpenAtom, undefined);

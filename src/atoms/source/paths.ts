@@ -11,21 +11,11 @@ import { replaceCachePathAtom } from "./cache";
 import { replaceHistoryPathAtom } from "./history";
 
 export const $movingArchiveAtom = atom(false);
-export const $pendingOpenAtom = atom<symbol | undefined>();
-export const $sourcePathOperationsAtom = atom(0);
+type PendingRename = { path: string; file: PrimitiveAtom<ArchiveFile> };
+export const $renamingArchiveAtom = atom<PendingRename | undefined>();
 
-export const runSourcePathOperationAtom = atom(
-  null,
-  async (get, set, operation: () => Promise<void>) => {
-    if (get($movingArchiveAtom)) return;
-    set($sourcePathOperationsAtom, (count) => count + 1);
-    try {
-      await operation();
-    } finally {
-      set($sourcePathOperationsAtom, (count) => count - 1);
-    }
-  },
-);
+// 要求オブジェクトの同一性で最新の操作を判別する。候補の確認中に完了する改名も追跡する。
+export const $pendingOpenAtom = atom<{ renaming: PendingRename | undefined } | undefined>();
 
 /** 閲覧元のパスは画像を直接開いた場合でもフォルダを指す。 */
 export function updateWindowTitle(path: string) {

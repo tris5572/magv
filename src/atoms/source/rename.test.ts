@@ -7,6 +7,7 @@ import { extractArchiveImages } from "../../utils/archive";
 import { readArchiveIdentity } from "../../api/archive";
 import {
   createExclamationAddedPath,
+  getFileList,
   createRenamedPathToExcludeExtensionName,
 } from "../../utils/files";
 import {
@@ -76,3 +77,40 @@ test.each([
   await store.set(revealInFinderAtom);
   expect(revealItemInDir).toHaveBeenLastCalledWith([expectedPath]);
 });
+
+test("リネームの完了前に名前変更を重ねても二重に実行しない", async () => {
+  const store = createStore();
+  await store.set(openFileAtom, "/a.zip");
+  const renaming = Promise.withResolvers<void>();
+  vi.mocked(createExclamationAddedPath).mockResolvedValue("/!a.zip");
+  vi.mocked(rename).mockReturnValueOnce(renaming.promise);
+  const pending = store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
+  await store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
+  renaming.resolve();
+  await pending;
+  expect(rename).toHaveBeenCalledExactlyOnceWith("/a.zip", "/!a.zip");
+});
+
+test.each(["成功", "失敗"])(
+  "リネーム後に旧パスの一覧取得が%sしても古いパスを復元しない",
+  async (result) => {
+    const store = createStore();
+    await store.set(openFileAtom, "/a.zip");
+    const renaming = Promise.withResolvers<void>();
+    vi.mocked(createExclamationAddedPath).mockResolvedValue("/!a.zip");
+    vi.mocked(rename).mockReturnValueOnce(renaming.promise);
+    const pending = store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
+    const files = Promise.withResolvers<string[]>();
+    vi.mocked(getFileList).mockReturnValueOnce(files.promise);
+    const reopening = store.set(openFileAtom, "/a.zip");
+    await vi.waitFor(() => expect(getFileList).toHaveBeenCalledTimes(2));
+    renaming.resolve();
+    await pending;
+    if (result === "成功") files.resolve(["/a.zip"]);
+    else files.reject(new Error("旧パスがない"));
+    await reopening;
+    expect(store.get(recentSourcePathListAtom)).toEqual(["/!a.zip"]);
+    await store.set(revealInFinderAtom);
+    expect(revealItemInDir).toHaveBeenCalledWith(["/!a.zip"]);
+  },
+);

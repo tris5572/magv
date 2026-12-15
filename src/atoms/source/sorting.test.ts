@@ -1,7 +1,7 @@
 import { nativeWindow, makeImages } from "./testSetup";
 import { first, second, third, moved, inboxRows } from "./sortingSetup";
 import { readArchiveIdentity, moveArchive, type MovedArchive } from "../../api/archive";
-import { rename } from "../../api/filesystem";
+import { exists, rename } from "../../api/filesystem";
 import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
@@ -189,6 +189,34 @@ describe("アーカイブの振り分け", () => {
     );
     await store.set(archiveSortShortcutAtom, "0");
     expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("2.zip");
+  });
+
+  test("振り分け後のランダム移動の候補確認中に改名しても、新しい名前で戻れる", async () => {
+    const store = createStore();
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: moved, identity: "id" });
+    await store.set(openFileAtom, second);
+    await store.set(archiveSortShortcutAtom, "1");
+    const renaming = Promise.withResolvers<void>();
+    vi.mocked(createExclamationAddedPath).mockResolvedValue("/inbox/!3.zip");
+    vi.mocked(rename).mockReturnValueOnce(renaming.promise);
+    const pending = store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
+    const checking = Promise.withResolvers<boolean>();
+    vi.mocked(exists).mockReturnValueOnce(checking.promise);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const switching = store.set(handleAppEvent, AppEvent.SWITCH_RANDOM_SOURCE);
+      expect(exists).toHaveBeenCalledWith(first);
+      renaming.resolve();
+      await pending;
+      checking.resolve(true);
+      await switching;
+    } finally {
+      random.mockRestore();
+    }
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("1.zip");
+    await store.set(handleAppEvent, AppEvent.SWITCH_NEXT_SOURCE);
+    expect(nativeWindow.setTitle).toHaveBeenLastCalledWith("!3.zip");
   });
 
   test("リネーム中の振り分けを抑止し、失敗後は元のパスで移動を要求する", async () => {

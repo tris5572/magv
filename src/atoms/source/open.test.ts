@@ -1,4 +1,6 @@
 import { nativeWindow } from "./testSetup";
+import { rename } from "../../api/filesystem";
+import { getImageOrientation } from "../../utils/utils";
 import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
@@ -61,6 +63,25 @@ describe("画像とフォルダの閲覧", () => {
     expect(store.get(recentSourcePathListAtom)).toEqual([first, second]);
     await store.set(revealInFinderAtom);
     expect(revealItemInDir).toHaveBeenCalledWith([selected]);
+  });
+
+  test("ページ準備中もリネーム操作は親フォルダや表示予定の画像を変更しない", async () => {
+    const store = createStore();
+    const orientation = Promise.withResolvers<"portrait">();
+    vi.mocked(getImageOrientation).mockReturnValueOnce(orientation.promise);
+    const opening = store.set(openFileAtom, selected);
+    try {
+      await vi.waitFor(() => expect(getImageOrientation).toHaveBeenCalledWith(selected));
+      await store.set(handleAppEvent, AppEvent.ADD_EXCLAMATION_MARK);
+      await store.set(handleAppEvent, { event: AppEvent.RENAME_SOURCE, payload: "new" });
+      expect(rename).not.toHaveBeenCalled();
+    } finally {
+      orientation.resolve("portrait");
+      await opening;
+    }
+    expect(store.get(openingFolderPathAtom)).toBe(first);
+    expect(store.get(openingImageIndexAtom)).toBe(1);
+    expect(store.get(viewingImageAtom)).toEqual({ type: "single", source: selected });
   });
 
   test.each(["空", "読み取り失敗"])("%s のフォルダでは表示と履歴を維持する", async (reason) => {

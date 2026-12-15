@@ -6,17 +6,22 @@ import { extractArchiveImages } from "../../utils/archive";
 import { getImageOrientation } from "../../utils/utils";
 import {
   appViewMode,
-  canMoveNextAtom,
-  canMovePrevAtom,
   isCursorVisibleAtom,
   isSlideshowRunningAtom,
   singleOrDoubleAtom,
   slideshowCountAtom,
   slideshowIntervalIdAtom,
-  viewingImageAtom,
 } from "../app";
 import { handleEventAtom } from "../event";
-import { handleAppEvent, moveIndexAtom, openFileAtom, openingImageIndexAtom } from "../source";
+import {
+  canMoveNextAtom,
+  canMovePrevAtom,
+  viewingImageAtom,
+  handleAppEvent,
+  moveIndexAtom,
+  openFileAtom,
+  openingImageIndexAtom,
+} from "../source";
 
 test.each(["single", "double"] as const)(
   "%s 表示で最終ページに到達すると自動送りと次への移動が無効になる",

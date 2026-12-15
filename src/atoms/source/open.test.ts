@@ -4,9 +4,10 @@ import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";
 import { dirFromPath, getFileList, getPathKind, parentDirPath } from "../../utils/files";
-import { appModeAtom, viewingImageAtom } from "../app";
+import { appModeAtom } from "../app";
 import { logMessageAtom } from "../log";
 import {
+  viewingImageAtom,
   handleAppEvent,
   openFileAtom,
   openingFolderPathAtom,

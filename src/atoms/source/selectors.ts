@@ -101,6 +101,9 @@ export const isLastPageAtom = atom((get) => {
   return imageProperty.type === "double";
 });
 
+export const canMovePrevAtom = atom((get) => get(isOpenSourceAtom) && !get(isFirstPageAtom));
+export const canMoveNextAtom = atom((get) => get(isOpenSourceAtom) && !get(isLastPageAtom));
+
 /**
  * データソース内で開いている画像のインデックスを取得する atom
  */

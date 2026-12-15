@@ -1,8 +1,9 @@
 import { nativeWindow } from "./testSetup";
 import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
-import { singleOrDoubleAtom, viewingImageAtom } from "../app";
+import { singleOrDoubleAtom } from "../app";
 import {
+  viewingImageAtom,
   handleAppEvent,
   imageListAtom,
   moveIndexAtom,

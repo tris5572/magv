@@ -1,5 +1,8 @@
 // 閲覧機能の公開 API。内部モジュール同士はこのファイルを経由せず直接参照する。
+export { viewingImageAtom } from "./source/state";
 export {
+  canMoveNextAtom,
+  canMovePrevAtom,
   openingFolderPathAtom,
   isOpenSourceAtom,
   imageListAtom,

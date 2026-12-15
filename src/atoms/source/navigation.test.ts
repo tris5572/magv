@@ -4,13 +4,13 @@ import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";
 import { getFileList } from "../../utils/files";
+import { cursorHideRequestAtom, isCursorVisibleAtom, singleOrDoubleAtom } from "../app";
 import {
-  cursorHideRequestAtom,
-  isCursorVisibleAtom,
-  singleOrDoubleAtom,
   viewingImageAtom,
-} from "../app";
-import { handleAppEvent, openFileAtom, recentSourcePathListAtom } from "../source";
+  handleAppEvent,
+  openFileAtom,
+  recentSourcePathListAtom,
+} from "../source";
 
 test("ランダム移動は現在の書庫を除外し、削除済みの候補を引いたら選び直す", async () => {
   const store = createStore();

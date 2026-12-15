@@ -1,14 +1,15 @@
 import { Menu } from "../api/menu";
 import { useAtomValue, useSetAtom } from "jotai";
 import { type CSSProperties } from "react";
+import { pageDirectionAtom } from "../atoms/app";
+import { handleEventAtom } from "../atoms/event";
 import {
   canMoveNextAtom,
   canMovePrevAtom,
-  pageDirectionAtom,
   viewingImageAtom,
-} from "../atoms/app";
-import { handleEventAtom } from "../atoms/event";
-import { canRevealInFinderAtom, revealInFinderAtom } from "../atoms/source";
+  canRevealInFinderAtom,
+  revealInFinderAtom,
+} from "../atoms/source";
 import { AppEvent } from "../types/event";
 import { SingleImageView } from "./SingleImageView";
 

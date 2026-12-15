@@ -7,7 +7,7 @@ import { createStore } from "jotai";
 import { AppEvent } from "../../types/event";
 import { extractArchiveImages } from "../../utils/archive";
 import { createExclamationAddedPath, getFileList } from "../../utils/files";
-import { singleOrDoubleAtom, viewingImageAtom } from "../app";
+import { singleOrDoubleAtom } from "../app";
 import {
   DEFAULT_ARCHIVE_SORT_ROWS,
   archiveSortErrorAtom,
@@ -15,6 +15,7 @@ import {
 } from "../archiveSorting";
 import { logMessageAtom } from "../log";
 import {
+  viewingImageAtom,
   archiveSortHighlightAtom,
   archiveSortShortcutAtom,
   currentArchiveSortRowsAtom,

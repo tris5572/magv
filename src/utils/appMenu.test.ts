@@ -30,15 +30,15 @@ const state = await vi.hoisted(async () => {
 
 vi.mock("../atoms/app", () => ({
   appViewMode: state.viewMode,
-  canMoveNextAtom: state.next,
-  canMovePrevAtom: state.prev,
-  isOpenPageAtom: state.open,
   isCursorVisibleAtom: state.cursor,
   singleOrDoubleAtom: state.mode,
 }));
 vi.mock("../atoms/event", () => ({ handleEventAtom: state.event }));
 vi.mock("../atoms/archiveSorting", () => ({ archiveSortListVisibleAtom: state.sortListVisible }));
 vi.mock("../atoms/source", () => ({
+  canMoveNextAtom: state.next,
+  canMovePrevAtom: state.prev,
+  isOpenSourceAtom: state.open,
   canRevealInFinderAtom: state.canReveal,
   recentSourcePathListAtom: state.recent,
   openFileAtom: state.openFileAtom,

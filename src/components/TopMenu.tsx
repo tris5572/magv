@@ -5,9 +5,9 @@ import {
   pageDirectionAtom,
   singleOrDoubleAtom,
   slideshowIntervalAtom,
-  viewingImageAtom,
 } from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
+import { viewingImageAtom } from "../atoms/source";
 import { useSlideshow } from "../hooks/event";
 import { AppEvent } from "../types/event";
 

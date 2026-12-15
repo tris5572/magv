@@ -1,11 +1,5 @@
 import { atom } from "jotai";
 import { AppViewMode } from "../types/app";
-import {
-  isFirstPageAtom as isSourceFirstPageAtom,
-  isLastPageAtom as isSourceLastPageAtom,
-  isOpenSourceAtom,
-} from "./source/selectors";
-export { viewingImageAtom } from "./source/state";
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 アプリケーション全体の状態を管理する atom を集めたファイル
@@ -62,49 +56,6 @@ export const isCursorVisibleAtom = atom(
  * デフォルトでは左に進む（右開き）で `"left"`
  */
 export const pageDirectionAtom = atom<"right" | "left">("left");
-
-// =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
-// #region 画像情報取得関連
-// =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
-
-/**
- * 画像を表示しているかどうかを取得する atom
- */
-export const isOpenPageAtom = atom((get) => {
-  return get(isOpenSourceAtom);
-});
-
-/**
- * 最初のページを表示しているかどうかを取得する atom
- *
- * 画像を表示していないときは false を返す
- */
-export const isFirstPageAtom = atom((get) => {
-  return get(isSourceFirstPageAtom);
-});
-
-/**
- * 最後のページを表示しているかどうかを取得する atom
- *
- * 画像を表示していないときは false を返す
- */
-export const isLastPageAtom = atom((get) => {
-  return get(isSourceLastPageAtom);
-});
-
-/**
- * 前のページへ移動可能かどうかを取得する atom
- */
-export const canMovePrevAtom = atom((get) => {
-  return get(isOpenPageAtom) && !get(isFirstPageAtom);
-});
-
-/**
- * 次のページへ移動可能かどうかを取得する atom
- */
-export const canMoveNextAtom = atom((get) => {
-  return get(isOpenPageAtom) && !get(isLastPageAtom);
-});
 
 // =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
 // #region スライドショー関連

@@ -2,9 +2,15 @@ import { nativeWindow } from "./testSetup";
 import { revealItemInDir } from "../../api/opener";
 import { createStore } from "jotai";
 import { getImageOrientation } from "../../utils/utils";
-import { singleOrDoubleAtom, viewingImageAtom } from "../app";
+import { singleOrDoubleAtom } from "../app";
 import { logMessageAtom } from "../log";
-import { canRevealInFinderAtom, moveIndexAtom, openFileAtom, revealInFinderAtom } from "../source";
+import {
+  viewingImageAtom,
+  canRevealInFinderAtom,
+  moveIndexAtom,
+  openFileAtom,
+  revealInFinderAtom,
+} from "../source";
 
 test("Finder では表示中の単体画像または見開きの2枚を選択する", async () => {
   const store = createStore();

@@ -7,17 +7,13 @@ import {
   Submenu,
 } from "../api/menu";
 import type { createStore } from "jotai";
-import {
-  appViewMode,
-  canMoveNextAtom,
-  canMovePrevAtom,
-  isCursorVisibleAtom,
-  isOpenPageAtom,
-  singleOrDoubleAtom,
-} from "../atoms/app";
+import { appViewMode, isCursorVisibleAtom, singleOrDoubleAtom } from "../atoms/app";
 import { archiveSortListVisibleAtom } from "../atoms/archiveSorting";
 import { handleEventAtom } from "../atoms/event";
 import {
+  canMoveNextAtom,
+  canMovePrevAtom,
+  isOpenSourceAtom,
   canRevealInFinderAtom,
   openFileAtom,
   recentSourcePathListAtom,
@@ -64,7 +60,7 @@ export function attachAppMenu(store: Store) {
   const unsubscribe = [
     canMoveNextAtom,
     canMovePrevAtom,
-    isOpenPageAtom,
+    isOpenSourceAtom,
     canRevealInFinderAtom,
     singleOrDoubleAtom,
     archiveSortListVisibleAtom,
@@ -108,7 +104,7 @@ async function createAppMenu(
 ) {
   let canMoveNext = store.get(canMoveNextAtom);
   let canMovePrev = store.get(canMovePrevAtom);
-  let isOpenPage = store.get(isOpenPageAtom);
+  let isOpenPage = store.get(isOpenSourceAtom);
   let canRevealInFinder = store.get(canRevealInFinderAtom);
   let singleOrDouble = store.get(singleOrDoubleAtom);
   let sortListVisible = store.get(archiveSortListVisibleAtom);
@@ -370,7 +366,7 @@ async function createAppMenu(
         for (const item of prevItems) await item.setEnabled(prev);
         canMovePrev = prev;
       }
-      const open = store.get(isOpenPageAtom);
+      const open = store.get(isOpenSourceAtom);
       if (isOpenPage !== open) {
         await single.setEnabled(open);
         await double.setEnabled(open);

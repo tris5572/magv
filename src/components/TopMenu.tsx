@@ -5,10 +5,10 @@ import {
   pageDirectionAtom,
   singleOrDoubleAtom,
   slideshowIntervalAtom,
-  viewingImageAtom,
 } from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
-import { useSlideshow } from "../hooks/event";
+import { viewingImageAtom } from "../atoms/source";
+import { useSlideshow } from "../hooks/useSlideshow";
 import { AppEvent } from "../types/event";
 
 /**
@@ -80,7 +80,7 @@ function SingleDoubleSwitcher() {
         label="単体"
         onClick={() => {
           setSingleOrDouble("single");
-          handleEvent(AppEvent.UPDATE_PAGE);
+          void handleEvent(AppEvent.UPDATE_PAGE);
         }}
         variant={singleOrDouble === "single" ? "selected" : "unselected"}
       />
@@ -89,7 +89,7 @@ function SingleDoubleSwitcher() {
         label="見開き"
         onClick={() => {
           setSingleOrDouble("double");
-          handleEvent(AppEvent.UPDATE_PAGE);
+          void handleEvent(AppEvent.UPDATE_PAGE);
         }}
         variant={singleOrDouble === "double" ? "selected" : "unselected"}
       />
@@ -111,7 +111,7 @@ function PageDirectionSwitcher() {
         label="右開き"
         onClick={() => {
           setPageDirection("left");
-          handleEvent(AppEvent.UPDATE_PAGE);
+          void handleEvent(AppEvent.UPDATE_PAGE);
         }}
         variant={pageDirection === "left" ? "selected" : "unselected"}
       />
@@ -120,7 +120,7 @@ function PageDirectionSwitcher() {
         label="左開き"
         onClick={() => {
           setPageDirection("right");
-          handleEvent(AppEvent.UPDATE_PAGE);
+          void handleEvent(AppEvent.UPDATE_PAGE);
         }}
         variant={pageDirection === "right" ? "selected" : "unselected"}
       />

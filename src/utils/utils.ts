@@ -1,5 +1,5 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { convertFileSrc } from "../api/filesystem";
+import { openUrl } from "../api/opener";
 import type { ImageOrientation } from "../types/image";
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
@@ -75,6 +75,6 @@ export function searchAtBrowser(keyword: string) {
   if (word) {
     // const url = `https://www.google.com/search?q=${encodeURIComponent(word)}`;
     const url = `https://duckduckgo.com/?t=h_&q=${encodeURIComponent(word)}`;
-    void openUrl(url);
+    return openUrl(url);
   }
 }

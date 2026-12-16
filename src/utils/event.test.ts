@@ -64,9 +64,7 @@ describe("カーソル表示制御", () => {
   test("ファイル切替イベントでは非表示判定が true になること", () => {
     expect(shouldHideCursorOnAppEvent(AppEvent.SWITCH_NEXT_SOURCE)).toBe(true);
     expect(shouldHideCursorOnAppEvent(AppEvent.SWITCH_PREV_SOURCE)).toBe(true);
-    expect(shouldHideCursorOnAppEvent(AppEvent.SWITCH_RANDOM_SOURCE)).toBe(
-      true,
-    );
+    expect(shouldHideCursorOnAppEvent(AppEvent.SWITCH_RANDOM_SOURCE)).toBe(true);
   });
 
   test("ページ移動/ファイル切替以外では非表示判定が false になること", () => {

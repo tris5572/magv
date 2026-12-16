@@ -4,7 +4,7 @@
   "categories": {
     "correctness": "error"
   },
-  "rules": {},
+  "rules": { "import/no-cycle": "error" },
   "env": {
     "builtin": true
   }

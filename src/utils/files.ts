@@ -1,4 +1,4 @@
-import { exists, lstat, readDir, stat } from "@tauri-apps/plugin-fs";
+import { exists, lstat, readDir, stat } from "../api/filesystem";
 import { isArchivePath, isImagePath } from "./archive";
 
 /**

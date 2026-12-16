@@ -16,8 +16,8 @@ const { rowsAtom, highlightAtom, sortAtom } = await vi.hoisted(async () => {
   };
 });
 
+vi.mock("../atoms/event", () => ({ handleEventAtom: sortAtom }));
 vi.mock("../atoms/source", () => ({
-  archiveSortShortcutAtom: sortAtom,
   archiveSortHighlightAtom: highlightAtom,
   currentArchiveSortRowsAtom: rowsAtom,
 }));

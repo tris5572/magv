@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { errorMessage } from "../utils/error";
+import { selectFolder } from "../api/dialog";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { appViewMode } from "../atoms/app";
@@ -103,14 +104,14 @@ function SettingsDialog() {
         index === undefined
           ? "振り分け元のフォルダを選択"
           : `${index + 1} 行目の移動先フォルダを選択`;
-      const path = await invoke<string | null>("select_folder", { message });
+      const path = await selectFolder(message);
       if (path === null) return;
 
       const selected = path.replace(/\/+$/, "") || "/";
       if (index === undefined) setFolder(selected);
       else updateRow(index, { destination: selected });
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      setError(errorMessage(error));
     } finally {
       setIsPicking(false);
     }

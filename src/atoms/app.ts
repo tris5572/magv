@@ -1,11 +1,5 @@
 import { atom } from "jotai";
 import { AppViewMode } from "../types/app";
-import { type ViewImageMode } from "../types/image";
-import {
-  isFirstPageAtom as isSourceFirstPageAtom,
-  isLastPageAtom as isSourceLastPageAtom,
-  isOpenSourceAtom,
-} from "./source";
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 アプリケーション全体の状態を管理する atom を集めたファイル
@@ -17,22 +11,6 @@ import {
  * この値に応じて表示する画面を切り替える
  */
 export const appViewMode = atom<AppViewMode>(AppViewMode.Image);
-
-/**
- * アプリの動作モードを保持する atom
- *
- * 主にイベントをどの atom に対して発行するかを制御する
- */
-export const appModeAtom = atom<"archive" | "image">("archive");
-
-/**
- * 表示する画像の情報を保持する atom
- *
- * 見開きかどうかと、表示している画像の情報を持つ
- *
- * この atom にデータをセットすることで、表示する画像が切り替わる
- */
-export const viewingImageAtom = atom<ViewImageMode | undefined>(undefined);
 
 /**
  * リネーム入力欄を開いているかどうかの atom
@@ -73,58 +51,12 @@ export const isCursorVisibleAtom = atom(
 export const pageDirectionAtom = atom<"right" | "left">("left");
 
 // =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
-// #region 画像情報取得関連
-// =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
-
-/**
- * 画像を表示しているかどうかを取得する atom
- */
-export const isOpenPageAtom = atom((get) => {
-  return get(isOpenSourceAtom);
-});
-
-/**
- * 最初のページを表示しているかどうかを取得する atom
- *
- * 画像を表示していないときは false を返す
- */
-export const isFirstPageAtom = atom((get) => {
-  return get(isSourceFirstPageAtom);
-});
-
-/**
- * 最後のページを表示しているかどうかを取得する atom
- *
- * 画像を表示していないときは false を返す
- */
-export const isLastPageAtom = atom((get) => {
-  return get(isSourceLastPageAtom);
-});
-
-/**
- * 前のページへ移動可能かどうかを取得する atom
- */
-export const canMovePrevAtom = atom((get) => {
-  return get(isOpenPageAtom) && !get(isFirstPageAtom);
-});
-
-/**
- * 次のページへ移動可能かどうかを取得する atom
- */
-export const canMoveNextAtom = atom((get) => {
-  return get(isOpenPageAtom) && !get(isLastPageAtom);
-});
-
-// =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
 // #region スライドショー関連
 // =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
 
 // スライドショーの制御について
 //
-// 開始 `start` はカスタムフック `useSlideshow` からのみ呼び出せる。
-// これは次ページへ移動するイベントを実行するため。
-// （`useHandleEvent` を経由してイベントを呼び出す必要があるため、atom からは呼び出せない）
-//
+// ページ送りを handleEventAtom に渡すタイマーは useSlideshow で開始する。
 // 停止 `stop` とリセット `reset` は、カスタムフック `useSlideshow` と atom の両方から呼び出し可能。
 // atom 側から停止させたいケースが多く存在するため。（最終ページに到達したときなど）
 // カスタムフック `useSlideshow` の実装は、この atom を呼び出すものとしている。

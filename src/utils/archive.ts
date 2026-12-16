@@ -1,5 +1,5 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { stat } from "@tauri-apps/plugin-fs";
+import { errorMessage } from "./error";
+import { convertFileSrc, stat } from "../api/filesystem";
 import * as fflate from "fflate";
 import { createExtractorFromData } from "node-unrar-js/esm/index.esm";
 import unrarWasmUrl from "node-unrar-js/esm/js/unrar.wasm?url";
@@ -121,7 +121,7 @@ async function collectArchiveImages(
         ? extractZipEntries(data, budget, preload)
         : await extractRarEntries(data, budget, preload);
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     throw new Error(`アーカイブ展開に失敗 (${archivePath}): ${detail}`, { cause: error });
   }
   if (!entries) return undefined;

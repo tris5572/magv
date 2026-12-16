@@ -1,27 +1,6 @@
 import type { ImageOrientation } from "./image";
 
 /**
- * 解凍したアーカイブのデータ
- */
-export type ZipData = {
-  /**
-   * キーは画像ファイル名
-   */
-  [name: string]: {
-    /**
-     * Blob に変換した画像データ
-     */
-    blob: Blob;
-    /**
-     * 画像の向き
-     *
-     * 向きを未取得または取得できなかった場合は `undefined`
-     */
-    orientation?: ImageOrientation;
-  };
-};
-
-/**
  * 1つの画像のデータ
  */
 export type ImageData = {
@@ -48,22 +27,8 @@ export type ImageData = {
   orientation: ImageOrientation | undefined;
 };
 
-/**
- * 表示するデータのソース。アーカイブファイルとディレクトリを同様に扱う。
- */
-export type DataSource = {
-  /**
-   * 画像データのリスト
-   */
-  images: ImageData[];
-  /**
-   * 開いているソースと兄弟階層にあるパスのリスト
-   *
-   * - アーカイブ: 同一フォルダ内に存在するアーカイブファイルのリスト
-   * - ディレクトリ・画像: 同一階層のディレクトリのリスト
-   */
-  siblings: string[];
-};
+/** ページ計算に必要な、すべての閲覧元に共通する情報。 */
+export type DataSource = { images: ImageData[] };
 
 /**
  * 各データソース（パス）に対して保持する、最後に開いたインデックス
@@ -72,3 +37,5 @@ export type LastIndex = {
   path: string;
   index: number;
 };
+
+export type ArchiveSortRow = Readonly<{ key?: string; destination?: string }>;

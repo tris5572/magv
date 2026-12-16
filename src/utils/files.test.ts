@@ -1,4 +1,4 @@
-import { exists, type FileInfo, lstat, stat } from "@tauri-apps/plugin-fs";
+import { exists, type FileInfo, lstat, stat } from "../api/filesystem";
 import {
   createExclamationAddedPath,
   createRenamedPathToExcludeExtensionName,
@@ -8,7 +8,7 @@ import {
   parentDirPath,
 } from "./files";
 
-vi.mock("@tauri-apps/plugin-fs", () => {
+vi.mock("../api/filesystem", () => {
   return {
     lstat: vi.fn(),
     exists: vi.fn(),

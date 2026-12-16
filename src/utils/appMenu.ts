@@ -1,23 +1,23 @@
-import type { Resource } from "@tauri-apps/api/core";
-import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
-import type { createStore } from "jotai";
 import {
-  appViewMode,
-  canMoveNextAtom,
-  canMovePrevAtom,
-  isCursorVisibleAtom,
-  isOpenPageAtom,
-  singleOrDoubleAtom,
-} from "../atoms/app";
+  type Resource,
+  CheckMenuItem,
+  Menu,
+  MenuItem,
+  PredefinedMenuItem,
+  Submenu,
+} from "../api/menu";
+import type { createStore } from "jotai";
+import { appViewMode, isCursorVisibleAtom, singleOrDoubleAtom } from "../atoms/app";
 import { archiveSortListVisibleAtom } from "../atoms/archiveSorting";
 import { handleEventAtom } from "../atoms/event";
 import {
+  canMoveNextAtom,
+  canMovePrevAtom,
+  isOpenSourceAtom,
   canRevealInFinderAtom,
-  openFileAtom,
   recentSourcePathListAtom,
-  revealInFinderAtom,
 } from "../atoms/source";
-import { AppEvent } from "../types/event";
+import { AppEvent, type SimpleAppEvent } from "../types/event";
 import { AppViewMode } from "../types/app";
 
 type Store = ReturnType<typeof createStore>;
@@ -58,7 +58,7 @@ export function attachAppMenu(store: Store) {
   const unsubscribe = [
     canMoveNextAtom,
     canMovePrevAtom,
-    isOpenPageAtom,
+    isOpenSourceAtom,
     canRevealInFinderAtom,
     singleOrDoubleAtom,
     archiveSortListVisibleAtom,
@@ -102,7 +102,7 @@ async function createAppMenu(
 ) {
   let canMoveNext = store.get(canMoveNextAtom);
   let canMovePrev = store.get(canMovePrevAtom);
-  let isOpenPage = store.get(isOpenPageAtom);
+  let isOpenPage = store.get(isOpenSourceAtom);
   let canRevealInFinder = store.get(canRevealInFinderAtom);
   let singleOrDouble = store.get(singleOrDoubleAtom);
   let sortListVisible = store.get(archiveSortListVisibleAtom);
@@ -113,7 +113,7 @@ async function createAppMenu(
 
   function selectMode(mode: "single" | "double") {
     store.set(singleOrDoubleAtom, mode);
-    store.set(handleEventAtom, AppEvent.UPDATE_PAGE);
+    void store.set(handleEventAtom, AppEvent.UPDATE_PAGE);
     // ネイティブ側の自動トグルを補正する。同じ項目の再選択でも同期が必要。
     checkRevision++;
     requestUpdate();
@@ -185,7 +185,7 @@ async function createAppMenu(
       text: "Finderで開く",
       enabled: canRevealInFinder,
       action: () => {
-        void store.set(revealInFinderAtom);
+        void store.set(handleEventAtom, AppEvent.REVEAL_IN_FINDER);
       },
     }),
   );
@@ -291,11 +291,11 @@ async function createAppMenu(
 
   const nextItems: MenuItem[] = [];
   const prevItems: MenuItem[] = [];
-  const moveItem = async (text: string, event: AppEvent, next: boolean) => {
+  const moveItem = async (text: string, event: SimpleAppEvent, next: boolean) => {
     const item = await own(
       MenuItem.new({
         text,
-        action: () => store.set(handleEventAtom, event),
+        action: () => void store.set(handleEventAtom, event),
         enabled: next ? canMoveNext : canMovePrev,
       }),
     );
@@ -364,7 +364,7 @@ async function createAppMenu(
         for (const item of prevItems) await item.setEnabled(prev);
         canMovePrev = prev;
       }
-      const open = store.get(isOpenPageAtom);
+      const open = store.get(isOpenSourceAtom);
       if (isOpenPage !== open) {
         await single.setEnabled(open);
         await double.setEnabled(open);
@@ -400,9 +400,7 @@ async function createAppMenu(
                 MenuItem.new({
                   text: path,
                   action: () => {
-                    if (store.get(appViewMode) === AppViewMode.Image) {
-                      void store.set(openFileAtom, path);
-                    }
+                    void store.set(handleEventAtom, { event: AppEvent.OPEN_FILE, payload: path });
                   },
                 }),
               ),

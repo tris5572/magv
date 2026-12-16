@@ -1,4 +1,11 @@
+import { type ArchiveSortRow } from "./data";
+
 export const AppEvent = {
+  OPEN_FILE: "OPEN_FILE",
+  MOVE_INDEX: "MOVE_INDEX",
+  SORT_ARCHIVE: "SORT_ARCHIVE",
+  REVEAL_IN_FINDER: "REVEAL_IN_FINDER",
+  TOGGLE_MAGNIFIER: "TOGGLE_MAGNIFIER",
   /** 次のページへ移動する */
   MOVE_NEXT_PAGE: "MOVE_NEXT_PAGE",
   /** 前のページへ移動する */
@@ -35,3 +42,13 @@ export const AppEvent = {
  * アプリケーションで発生するイベント
  */
 export type AppEvent = (typeof AppEvent)[keyof typeof AppEvent];
+
+type CommandWithPayload =
+  | { event: typeof AppEvent.OPEN_FILE; payload: string }
+  | { event: typeof AppEvent.MOVE_INDEX; payload: number }
+  | { event: typeof AppEvent.SORT_ARCHIVE; payload: string | ArchiveSortRow }
+  | { event: typeof AppEvent.RENAME_SOURCE; payload: string };
+
+/** キー設定などから引数なしで実行できる操作。 */
+export type SimpleAppEvent = Exclude<AppEvent, CommandWithPayload["event"]>;
+export type AppCommand = SimpleAppEvent | CommandWithPayload;

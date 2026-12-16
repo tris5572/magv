@@ -18,7 +18,6 @@ function createMockDataSourceByImageCount(imageCount: number): DataSource {
       source: "",
       orientation: "portrait",
     })),
-    siblings: [],
   };
 }
 
@@ -34,7 +33,6 @@ function createMockDataSourceByImageOrientations(
       source: "",
       orientation,
     })),
-    siblings: [],
   };
 }
 

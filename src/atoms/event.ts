@@ -1,84 +1,83 @@
-import { atom } from "jotai";
+import { atom, type Getter } from "jotai";
 import { AppViewMode } from "../types/app";
 import { type KeyboardConfig } from "../types/config";
-import { AppEvent } from "../types/event";
+import { AppEvent, type AppCommand, type SimpleAppEvent } from "../types/event";
 import { archiveSortKeyFromEvent } from "../utils/archiveSortShortcut";
 import { getHorizontalSwitchEvent } from "../utils/event";
-import {
-  appViewMode,
-  isOpeningRenameViewAtom,
-  isMagnifierEnabledAtom,
-  appModeAtom,
-  pageDirectionAtom,
-} from "./app";
+import { appViewMode, isOpeningRenameViewAtom, pageDirectionAtom } from "./app";
 import { getArchiveSortDestination } from "./archiveSorting";
 import { keyboardConfigAtom } from "./config";
-import { archiveSortShortcutAtom, currentArchiveSortRowsAtom, handleAppEvent } from "./source";
+import { logErrorAtom } from "./log";
+import { currentArchiveSortRowsAtom, handleAppEvent } from "./source";
 
-/**
- * イベントを処理する atom
- *
- * ユーザー操作や、実行したいイベントそのものを渡すことで、イベントを発行する。
- *
- * TODO: 必要に応じて payload を受け取れるようにする
- */
-export const handleEventAtom = atom<
-  null,
-  [KeyboardEvent | MouseEvent | WheelEvent | AppEvent],
-  void
->(null, async (get, set, event) => {
-  if (get(appViewMode) === AppViewMode.Setting && event !== AppEvent.UPDATE_PAGE) return;
+type EventInput = KeyboardEvent | MouseEvent | WheelEvent | AppCommand;
 
-  const keyboardConfig = get(keyboardConfigAtom);
-  const openingRenameView = get(isOpeningRenameViewAtom);
-  const isMagnifierEnabled = get(isMagnifierEnabledAtom);
-  const appMode = get(appModeAtom);
-  const pageDirection = get(pageDirectionAtom);
+/** 画面、メニュー、ショートカットで実行条件と失敗時の通知を共有する。 */
+export const handleEventAtom = atom(null, async (get, set, input: EventInput) => {
+  if (get(appViewMode) === AppViewMode.Setting && input !== AppEvent.UPDATE_PAGE) return;
 
-  if (event instanceof KeyboardEvent) {
-    const sortKey = archiveSortKeyFromEvent(event);
-    if (
-      sortKey &&
-      (sortKey === "0" || getArchiveSortDestination(get(currentArchiveSortRowsAtom), sortKey))
-    ) {
-      if (!openingRenameView && canSortWithShortcut(event)) {
-        event.preventDefault();
-        await set(archiveSortShortcutAtom, sortKey);
-      }
-      return;
-    }
-
-    const ev = convertKeyboardEvent(event, keyboardConfig, pageDirection);
-    if (ev) {
-      if (ev === AppEvent.OPEN_RENAME_VIEW && appMode === "archive") {
-        // 画像表示モードのときはリネームビューを表示しない
-        set(isOpeningRenameViewAtom, !openingRenameView);
-      } else {
-        await set(handleAppEvent, ev);
-      }
-    }
-  } else if (event instanceof WheelEvent) {
-    // TODO: ホイールイベントはページ移動のみに決め打ちしているので、カスタマイズ可能にする
-    if (0 < event.deltaY) {
-      await set(handleAppEvent, AppEvent.MOVE_NEXT_PAGE);
-    } else if (event.deltaY < 0) {
-      await set(handleAppEvent, AppEvent.MOVE_PREV_PAGE);
-    }
-  } else if (event instanceof MouseEvent) {
-    // ホイールがクリックされたときは、ルーペの有効/無効を切り替える
-    if (event.button === 1) {
-      set(isMagnifierEnabledAtom, !isMagnifierEnabled);
-    }
-  } else {
-    // ここでは AppEvent に絞り込まれているので、渡されたイベントを直接実行する
-    await set(handleAppEvent, event);
+  let command: AppCommand | undefined;
+  try {
+    command = resolveCommand(get, input);
+    if (!command) return;
+    await set(handleAppEvent, command);
+  } catch (error) {
+    const event = typeof command === "string" ? command : command?.event;
+    set(logErrorAtom, error, failureMessage(event));
   }
 });
+
+function resolveCommand(get: Getter, input: EventInput): AppCommand | undefined {
+  if (typeof input === "string" || "event" in input) return input;
+  if ("key" in input) {
+    const key = archiveSortKeyFromEvent(input);
+    // 取り消しと割り当て済みの振り分けキーは通常のキー設定より優先する。
+    if (key && (key === "0" || getArchiveSortDestination(get(currentArchiveSortRowsAtom), key))) {
+      if (get(isOpeningRenameViewAtom) || !canSortWithShortcut(input)) return;
+      input.preventDefault();
+      return { event: AppEvent.SORT_ARCHIVE, payload: key };
+    }
+    return convertKeyboardEvent(input, get(keyboardConfigAtom), get(pageDirectionAtom));
+  }
+  if ("deltaY" in input) {
+    if (input.deltaY > 0) return AppEvent.MOVE_NEXT_PAGE;
+    if (input.deltaY < 0) return AppEvent.MOVE_PREV_PAGE;
+    return;
+  }
+  if (input.button === 1) return AppEvent.TOGGLE_MAGNIFIER;
+}
+
+function failureMessage(event: AppEvent | undefined): string {
+  switch (event) {
+    case AppEvent.OPEN_FILE:
+    case AppEvent.SWITCH_NEXT_SOURCE:
+    case AppEvent.SWITCH_PREV_SOURCE:
+    case AppEvent.SWITCH_RANDOM_SOURCE:
+      return "ファイルを開けなかった";
+    case AppEvent.RENAME_SOURCE:
+    case AppEvent.ADD_EXCLAMATION_MARK:
+      return "名前を変更できなかった";
+    case AppEvent.SEARCH_FILE_NAME:
+      return "ブラウザで検索できなかった";
+    case AppEvent.MOVE_INDEX:
+    case AppEvent.MOVE_NEXT_PAGE:
+    case AppEvent.MOVE_PREV_PAGE:
+    case AppEvent.MOVE_NEXT_SINGLE_IMAGE:
+    case AppEvent.MOVE_PREV_SINGLE_IMAGE:
+    case AppEvent.MOVE_FIRST_PAGE:
+    case AppEvent.MOVE_LAST_PAGE:
+    case AppEvent.UPDATE_PAGE:
+      return "ページを表示できなかった";
+    default:
+      return "操作を実行できなかった";
+  }
+}
 
 function canSortWithShortcut(event: KeyboardEvent): boolean {
   if (event.repeat || event.isComposing || event.defaultPrevented) return false;
   const target = event.target;
   return !(
+    typeof HTMLElement !== "undefined" &&
     target instanceof HTMLElement &&
     (target.isContentEditable || target.closest("input, textarea, select"))
   );
@@ -93,7 +92,7 @@ function convertKeyboardEvent(
   input: KeyboardEvent,
   config: KeyboardConfig[],
   pageDirection: "left" | "right",
-): AppEvent | undefined {
+): SimpleAppEvent | undefined {
   for (const c of config) {
     if (
       input.key === c.key &&

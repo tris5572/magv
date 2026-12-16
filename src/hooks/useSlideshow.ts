@@ -42,7 +42,7 @@ export function useSlideshow() {
       setCount((prevCount) => {
         // 設定時間経過したらページ送りしてカウントをリセット
         if (slideshowInterval <= prevCount) {
-          handleEvent(AppEvent.MOVE_NEXT_PAGE);
+          void handleEvent(AppEvent.MOVE_NEXT_PAGE);
           return 0;
         } else {
           return prevCount + 100;

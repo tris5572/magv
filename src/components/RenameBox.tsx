@@ -1,8 +1,7 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { isOpeningRenameViewAtom } from "../atoms/app";
+import { handleEventAtom } from "../atoms/event";
 import {
-  handleAppEvent,
   nextSourceNameWithoutExtensionAtom,
   openingSourcePathWithoutExtension,
   prevSourceNameWithoutExtensionAtom,
@@ -48,12 +47,11 @@ const TEXT_BOX_STYLE: CSSProperties = {
  */
 export function RenameBox() {
   const [isComposing, setIsComposing] = useState(false); // 変換中かどうか
-  const setIsOpeningView = useSetAtom(isOpeningRenameViewAtom);
   const inputRef = useRef<HTMLInputElement>(null);
   const defaultValue = useAtomValue(openingSourcePathWithoutExtension);
   const prevFileName = useAtomValue(prevSourceNameWithoutExtensionAtom);
   const nextFileName = useAtomValue(nextSourceNameWithoutExtensionAtom);
-  const handleZip = useSetAtom(handleAppEvent);
+  const handleEvent = useSetAtom(handleEventAtom);
 
   // 表示したとき、テキストボックスにフォーカスを当てて中身を選択する
   useEffect(() => {
@@ -73,13 +71,12 @@ export function RenameBox() {
         return;
       }
       // ファイル名変更イベントを発火し、リネームビューを閉じる
-      void handleZip({ event: AppEvent.RENAME_SOURCE, payload: value });
-      setIsOpeningView(false);
+      void handleEvent({ event: AppEvent.RENAME_SOURCE, payload: value });
     }
     // Esc 押下時（変換中以外）は、変更を反映せずに閉じる
     if (event.key === "Escape" && !isComposing) {
       event.preventDefault();
-      setIsOpeningView(false);
+      void handleEvent(AppEvent.CLOSE_RENAME_VIEW);
     }
   }
 

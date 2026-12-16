@@ -56,10 +56,7 @@ export const pageDirectionAtom = atom<"right" | "left">("left");
 
 // スライドショーの制御について
 //
-// 開始 `start` はカスタムフック `useSlideshow` からのみ呼び出せる。
-// これは次ページへ移動するイベントを実行するため。
-// （`useHandleEvent` を経由してイベントを呼び出す必要があるため、atom からは呼び出せない）
-//
+// ページ送りを handleEventAtom に渡すタイマーは useSlideshow で開始する。
 // 停止 `stop` とリセット `reset` は、カスタムフック `useSlideshow` と atom の両方から呼び出し可能。
 // atom 側から停止させたいケースが多く存在するため。（最終ページに到達したときなど）
 // カスタムフック `useSlideshow` の実装は、この atom を呼び出すものとしている。

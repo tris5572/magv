@@ -1,3 +1,5 @@
+import { handleEventAtom } from "../atoms/event";
+import { AppEvent } from "../types/event";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import {
@@ -7,11 +9,7 @@ import {
 } from "../atoms/archiveSorting";
 import { appViewMode, isOpeningRenameViewAtom } from "../atoms/app";
 import { AppViewMode } from "../types/app";
-import {
-  archiveSortShortcutAtom,
-  archiveSortHighlightAtom,
-  currentArchiveSortRowsAtom,
-} from "../atoms/source";
+import { archiveSortHighlightAtom, currentArchiveSortRowsAtom } from "../atoms/source";
 import { formatArchiveSortKey } from "../utils/archiveSortShortcut";
 import "./ArchiveSortBar.css";
 
@@ -24,7 +22,7 @@ function ArchiveSortDestinationList() {
   const rows = useAtomValue(currentArchiveSortRowsAtom) ?? DEFAULT_ARCHIVE_SORT_ROWS;
   const highlight = useAtomValue(archiveSortHighlightAtom);
 
-  const sort = useSetAtom(archiveSortShortcutAtom);
+  const handleEvent = useSetAtom(handleEventAtom);
   const view = useAtomValue(appViewMode);
   const renaming = useAtomValue(isOpeningRenameViewAtom);
 
@@ -44,7 +42,7 @@ function ArchiveSortDestinationList() {
               type="button"
               key={index}
               disabled={!row.destination || renaming || view !== AppViewMode.Image}
-              onClick={() => void sort(row)}
+              onClick={() => void handleEvent({ event: AppEvent.SORT_ARCHIVE, payload: row })}
               onMouseDown={(event) => event.preventDefault()}
               onKeyDown={(event) => {
                 if (event.key === " " || event.key === "Enter") {

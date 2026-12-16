@@ -71,7 +71,7 @@ export function Indicator() {
         if (e.type === "mousemove" && idx === store.get(openingImageIndexAtom)) {
           return;
         }
-        void moveIndex({ index: idx });
+        void moveIndex(idx);
       }
     },
     [direction, list.length, moveIndex, store],

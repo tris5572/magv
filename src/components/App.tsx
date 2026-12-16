@@ -1,16 +1,10 @@
 import { listenFileDrop, syncNativeCursor } from "../api/window";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect } from "react";
-import {
-  appViewMode,
-  cursorHideRequestAtom,
-  isCursorVisibleAtom,
-  isOpeningRenameViewAtom,
-} from "../atoms/app";
+import { type CSSProperties, useEffect, useLayoutEffect } from "react";
+import { cursorHideRequestAtom, isCursorVisibleAtom, isOpeningRenameViewAtom } from "../atoms/app";
 import { handleEventAtom } from "../atoms/event";
-import { openFileAtom } from "../atoms/source";
 import { useAppMenu } from "../hooks/menu";
-import { AppViewMode } from "../types/app";
+import { AppEvent } from "../types/event";
 import { shouldShowCursorOnMouseMove } from "../utils/event";
 import { ArchiveSortBar } from "./ArchiveSortBar";
 import { ArchiveSortError } from "./ArchiveSortError";
@@ -111,48 +105,27 @@ function useCursorVisibilityController() {
  * App コンポーネントのイベントリスナーを登録するカスタムフック
  */
 function useEventListener() {
-  const store = useStore();
-  const openSource = useSetAtom(openFileAtom);
   const handleEvent = useSetAtom(handleEventAtom);
 
-  // ファイルがドロップされたときの処理
-  const handleDrop = useCallback(
-    async (path: string) => {
-      if (store.get(appViewMode) === AppViewMode.Image) await openSource(path);
-    },
-    [openSource, store],
-  );
-
-  // ファイルをドロップしたときのリスナーを設定
   useEffect(() => {
-    const unlisten = listenFileDrop((paths) => {
-      void handleDrop(paths[0]);
+    let active = true;
+    const unlisten = listenFileDrop(([path]) => {
+      if (active && path) void handleEvent({ event: AppEvent.OPEN_FILE, payload: path });
+    }).catch((error: unknown) => {
+      console.error("ファイルドロップの監視を開始できなかった", error);
     });
-    return () => {
-      void unlisten.then((f) => f());
-    };
-  }, [handleDrop]);
-
-  // キー押下のイベントリスナーを設定
-  useEffect(() => {
     document.addEventListener("keydown", handleEvent);
-    return () => {
-      document.removeEventListener("keydown", handleEvent);
-    };
-  }, [handleEvent]);
-
-  // マウスホイール操作のイベントリスナーを設定
-  useEffect(() => {
     document.addEventListener("wheel", handleEvent);
-    return () => {
-      document.removeEventListener("wheel", handleEvent);
-    };
-  }, [handleEvent]);
-
-  // マウスクリックのイベントリスナーを設定
-  useEffect(() => {
     document.addEventListener("mousedown", handleEvent);
     return () => {
+      active = false;
+      void unlisten
+        .then((stop) => stop?.())
+        .catch((error: unknown) => {
+          console.error("ファイルドロップの監視を解除できなかった", error);
+        });
+      document.removeEventListener("keydown", handleEvent);
+      document.removeEventListener("wheel", handleEvent);
       document.removeEventListener("mousedown", handleEvent);
     };
   }, [handleEvent]);

@@ -1,3 +1,4 @@
+import { errorMessage } from "../utils/error";
 import { selectFolder } from "../api/dialog";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -110,7 +111,7 @@ function SettingsDialog() {
       if (index === undefined) setFolder(selected);
       else updateRow(index, { destination: selected });
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      setError(errorMessage(error));
     } finally {
       setIsPicking(false);
     }

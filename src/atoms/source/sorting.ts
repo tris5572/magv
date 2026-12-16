@@ -1,3 +1,4 @@
+import { errorMessage } from "../../utils/error";
 import { moveArchive } from "../../api/archive";
 import { atom } from "jotai";
 import {
@@ -117,7 +118,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortT
     if (!nextPath) return;
 
     const reportOpenError = (error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorMessage(error);
       const targetName = undo ? "元に戻したアーカイブ" : "次のアーカイブ";
       set(setArchiveSortErrorAtom, `${targetName}を開けなかった。\n${reason}`);
     };
@@ -129,7 +130,7 @@ export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortT
       reportOpenError,
     ).catch(reportOpenError);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = errorMessage(error);
     set(
       setArchiveSortErrorAtom,
       undo ? `移動を取り消せなかった。\n${reason}` : `移動できなかった。\n${reason}`,

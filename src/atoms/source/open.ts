@@ -3,7 +3,7 @@ import { atom } from "jotai";
 import { type LoadedArchive } from "../../utils/archiveCache";
 import { dirFromPath, getFileList, getPathKind, parentDirPath } from "../../utils/files";
 import { isOpeningRenameViewAtom, stopSlideshowAtom } from "../app";
-import { addLogMessageAtom, clearLogMessageAtom } from "../log";
+import { logErrorAtom, clearLogMessageAtom } from "../log";
 import {
   type ArchiveFile,
   type ArchiveSequence,
@@ -39,7 +39,7 @@ export const loadSourceAtom = atom(
     path: string,
     { focusWindow = true, archiveSequence }: OpenFileOptions,
     reportArchiveError: (error: unknown) => void = (error) => {
-      set(addLogMessageAtom, error instanceof Error ? error.message : String(error));
+      set(logErrorAtom, error);
     },
   ) => {
     // 振り分け後の読み込みは移動中の排他制御下で実行される。

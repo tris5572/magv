@@ -1,6 +1,6 @@
 import { revealItemInDir } from "../../api/opener";
 import { atom } from "jotai";
-import { addLogMessageAtom } from "../log";
+import { logErrorAtom } from "../log";
 import { $viewingArchiveFileAtom, viewingImageAtom } from "./state";
 
 const finderPathsAtom = atom((get) => {
@@ -25,9 +25,6 @@ export const revealInFinderAtom = atom(null, async (get, set) => {
   try {
     await revealItemInDir(paths);
   } catch (error) {
-    set(
-      addLogMessageAtom,
-      `Finderで開けなかった: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    set(logErrorAtom, error, "Finderで開けなかった");
   }
 });

@@ -85,6 +85,18 @@ test("従来の割り当てを引き継ぎ、英字、空欄、並び順をフ�
   expect(createStore().get(archiveSortConfigAtom)).toEqual({});
 });
 
+test("フォルダごとに0行、少数行、初期設定に追加した空行をそのまま復元する", () => {
+  const config = {
+    "/empty": [],
+    "/short": [{ key: "1" }],
+    "/more": [...DEFAULT_ARCHIVE_SORT_ROWS, {}],
+  };
+  for (const [folder, rows] of Object.entries(config)) {
+    store.set(setArchiveSortRowsAtom, folder, rows);
+  }
+  expect(createStore().get(archiveSortConfigAtom)).toEqual(config);
+});
+
 test("永続化に失敗したときは保存済みの設定を維持する", () => {
   const rows = [{ key: "a", destination: "/first" }, ...DEFAULT_ARCHIVE_SORT_ROWS.slice(1)];
   store.set(setArchiveSortRowsAtom, "/books", rows);
@@ -125,7 +137,6 @@ test("既存の単独キーと修飾キーの組み合わせを区別し、予�
     { destination: "/duplicate" },
     {},
     { key: "alt+0", destination: "/zero" },
-    {},
     {},
     {},
   ]);

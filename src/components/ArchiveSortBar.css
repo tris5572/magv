@@ -8,7 +8,9 @@
 
 .archive-sort-bar > div {
   display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  max-height: 30vh;
+  overflow-y: auto;
 }
 
 .archive-sort-bar button {

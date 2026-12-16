@@ -26,6 +26,7 @@ export function ArchiveSortSettings() {
 function SettingsDialog() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const rowsRef = useRef<HTMLOListElement>(null);
+  const focusNewRow = useRef(false);
   const currentFolder = useAtomValue(openingFolderPathAtom);
   const config = useAtomValue(archiveSortConfigAtom);
   const setRows = useSetAtom(setArchiveSortRowsAtom);
@@ -44,6 +45,13 @@ function SettingsDialog() {
     Boolean,
   );
   const rows = config[folder] ?? DEFAULT_ARCHIVE_SORT_ROWS;
+
+  useLayoutEffect(() => {
+    if (focusNewRow.current) {
+      focusNewRow.current = false;
+      rowsRef.current?.lastElementChild?.querySelector("input")?.focus();
+    }
+  }, [rows]);
 
   function close() {
     if (!isPicking) setViewMode(AppViewMode.Image);
@@ -228,10 +236,25 @@ function SettingsDialog() {
                         ↓
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      aria-label={`${label}を削除`}
+                      onClick={() => saveRows(rows.filter((_, rowIndex) => rowIndex !== index))}
+                    >
+                      行を削除
+                    </button>
                   </li>
                 );
               })}
             </ol>
+            <button
+              type="button"
+              onClick={() => {
+                focusNewRow.current = saveRows([...rows, {}]);
+              }}
+            >
+              行を追加
+            </button>
           </section>
         )}
       </fieldset>

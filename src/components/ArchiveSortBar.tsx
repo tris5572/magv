@@ -26,6 +26,8 @@ function ArchiveSortDestinationList() {
   const view = useAtomValue(appViewMode);
   const renaming = useAtomValue(isOpeningRenameViewAtom);
 
+  if (rows.length === 0) return null;
+
   return (
     <aside
       className="archive-sort-bar"

@@ -58,6 +58,13 @@ test("振り分けの2.5秒後に一覧を開くと、残り0.5秒から強調�
   }
 });
 
+test("0行なら一覧を隠し、10行目以降も移動先を表示する", () => {
+  expect(renderBar([])).toBe("");
+  const markup = renderBar([...DEFAULT_ARCHIVE_SORT_ROWS, { destination: "/sorted/追加" }]);
+  expect(markup.match(/<button/g)).toHaveLength(10);
+  expect(markup).toContain('title="/sorted/追加"');
+});
+
 test("1〜9を番号順に表示し、未登録のキーをハイフンで表示する", () => {
   const rows = [...DEFAULT_ARCHIVE_SORT_ROWS];
   rows[1] = { key: "2", destination: "/sorted/読む  本" };

@@ -96,15 +96,20 @@
 .archive-sort-destinations {
   display: grid;
   padding: 0 0.8rem;
+  margin-bottom: 0.8rem;
   list-style: none;
   border: 1px solid #333c3e;
   border-radius: 0.7rem;
   background: #111516;
 }
 
+.archive-sort-destinations:empty {
+  display: none;
+}
+
 .archive-sort-destinations li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
   align-items: center;
   gap: 0.8rem;
   padding: 0.5rem 0;

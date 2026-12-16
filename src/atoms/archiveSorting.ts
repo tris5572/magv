@@ -33,8 +33,7 @@ function readDestination(value: unknown) {
 
 function readRows(entries: readonly unknown[]): ArchiveSortRow[] {
   const usedKeys = new Set<string>();
-  return DEFAULT_ARCHIVE_SORT_ROWS.map((_, index) => {
-    const entry = entries[index];
+  return entries.map((entry) => {
     if (!isRecord(entry)) return {};
 
     const key = typeof entry.key === "string" ? normalizeArchiveSortKey(entry.key) : undefined;
@@ -118,9 +117,11 @@ export const setArchiveSortRowsAtom = atom(
   (get, set, folder: string, nextRows: readonly ArchiveSortRow[]) => {
     const config = { ...get(storedConfigAtom) };
     const rows = readRows(nextRows);
-    const isDefault = DEFAULT_ARCHIVE_SORT_ROWS.every(
-      ({ key }, index) => rows[index]?.key === key && !rows[index]?.destination,
-    );
+    const isDefault =
+      rows.length === DEFAULT_ARCHIVE_SORT_ROWS.length &&
+      DEFAULT_ARCHIVE_SORT_ROWS.every(
+        ({ key }, index) => rows[index]?.key === key && !rows[index]?.destination,
+      );
     if (isDefault) delete config[folder];
     else config[folder] = rows;
 

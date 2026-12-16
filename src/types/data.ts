@@ -37,3 +37,5 @@ export type LastIndex = {
   path: string;
   index: number;
 };
+
+export type ArchiveSortRow = Readonly<{ key?: string; destination?: string }>;

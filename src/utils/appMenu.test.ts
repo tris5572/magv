@@ -1,14 +1,12 @@
 import { createStore } from "jotai";
 import { AppViewMode } from "../types/app";
-import { AppEvent } from "../types/event";
+import { AppEvent, type AppCommand } from "../types/event";
 import { attachAppMenu } from "./appMenu";
 
 const state = await vi.hoisted(async () => {
   const { atom } = await import("jotai");
   const { AppViewMode } = await import("../types/app");
   const handleEvent = vi.fn();
-  const openFile = vi.fn();
-  const revealInFinder = vi.fn();
   return {
     next: atom(false),
     prev: atom(false),
@@ -19,12 +17,8 @@ const state = await vi.hoisted(async () => {
     canReveal: atom(false),
     cursor: atom(true),
     viewMode: atom<AppViewMode>(AppViewMode.Image),
-    event: atom(null, (_get, _set, event: AppEvent) => handleEvent(event)),
-    openFileAtom: atom(null, (_get, _set, path: string) => openFile(path)),
-    revealInFinderAtom: atom(null, () => revealInFinder()),
+    event: atom(null, (_get, _set, event: AppCommand) => handleEvent(event)),
     handleEvent,
-    openFile,
-    revealInFinder,
   };
 });
 
@@ -41,8 +35,6 @@ vi.mock("../atoms/source", () => ({
   isOpenSourceAtom: state.open,
   canRevealInFinderAtom: state.canReveal,
   recentSourcePathListAtom: state.recent,
-  openFileAtom: state.openFileAtom,
-  revealInFinderAtom: state.revealInFinderAtom,
 }));
 
 const native = vi.hoisted(() => {
@@ -257,7 +249,10 @@ test("最近使った項目だけを差し替え、古い項目を解放する",
   );
   expect(empty.close).toHaveBeenCalledTimes(1);
   find("/books/b.zip").options.action?.();
-  expect(state.openFile).toHaveBeenCalledWith("/books/b.zip");
+  expect(state.handleEvent).toHaveBeenCalledWith({
+    event: AppEvent.OPEN_FILE,
+    payload: "/books/b.zip",
+  });
   store.set(state.recent, []);
   await vi.waitFor(() =>
     expect(recent.children.map((item) => item.options.text)).toEqual(["項目なし"]),
@@ -276,7 +271,7 @@ test("ファイルメニューの Finder 項目は対象の有無を反映する
   store.set(state.canReveal, true);
   await vi.waitFor(() => expect(reveal.enabled).toBe(true));
   reveal.options.action?.();
-  expect(state.revealInFinder).toHaveBeenCalledTimes(1);
+  expect(state.handleEvent).toHaveBeenCalledWith(AppEvent.REVEAL_IN_FINDER);
 
   store.set(state.canReveal, false);
   await vi.waitFor(() => expect(reveal.enabled).toBe(false));

@@ -1,4 +1,4 @@
-import { type AppEvent } from "./event";
+import { type SimpleAppEvent } from "./event";
 
 /**
  * キーボード操作の設定の型
@@ -30,7 +30,7 @@ export type KeyboardConfig = {
   /**
    * 操作時に実行するイベント
    */
-  event: AppEvent;
+  event: SimpleAppEvent;
   /**
    * 開き方向に応じて左右操作の挙動が切り替わるかどうかのフラグ
    *

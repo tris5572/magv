@@ -1,4 +1,4 @@
-import { AppEvent } from "../types/event";
+import { AppEvent, type SimpleAppEvent } from "../types/event";
 
 // = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 // #region 左右操作反転
@@ -7,7 +7,7 @@ import { AppEvent } from "../types/event";
 /**
  * 左右操作反転時にペアとして扱うイベント
  */
-const HORIZONTAL_SWITCH_PAIR: [AppEvent, AppEvent][] = [
+const HORIZONTAL_SWITCH_PAIR: [SimpleAppEvent, SimpleAppEvent][] = [
   [AppEvent.MOVE_NEXT_PAGE, AppEvent.MOVE_PREV_PAGE],
   [AppEvent.MOVE_NEXT_SINGLE_IMAGE, AppEvent.MOVE_PREV_SINGLE_IMAGE],
   [AppEvent.MOVE_LAST_PAGE, AppEvent.MOVE_FIRST_PAGE],
@@ -18,7 +18,7 @@ const HORIZONTAL_SWITCH_PAIR: [AppEvent, AppEvent][] = [
  *
  * 反転先のイベントが存在しない場合は、渡されたイベントをそのまま返す
  */
-export function getHorizontalSwitchEvent(event: AppEvent): AppEvent {
+export function getHorizontalSwitchEvent(event: SimpleAppEvent): SimpleAppEvent {
   const pair = HORIZONTAL_SWITCH_PAIR.find(([left, right]) => left === event || right === event);
   if (pair) {
     return pair[0] === event ? pair[1] : pair[0];

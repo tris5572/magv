@@ -15,11 +15,9 @@ import {
   canMovePrevAtom,
   isOpenSourceAtom,
   canRevealInFinderAtom,
-  openFileAtom,
   recentSourcePathListAtom,
-  revealInFinderAtom,
 } from "../atoms/source";
-import { AppEvent } from "../types/event";
+import { AppEvent, type SimpleAppEvent } from "../types/event";
 import { AppViewMode } from "../types/app";
 
 type Store = ReturnType<typeof createStore>;
@@ -115,7 +113,7 @@ async function createAppMenu(
 
   function selectMode(mode: "single" | "double") {
     store.set(singleOrDoubleAtom, mode);
-    store.set(handleEventAtom, AppEvent.UPDATE_PAGE);
+    void store.set(handleEventAtom, AppEvent.UPDATE_PAGE);
     // ネイティブ側の自動トグルを補正する。同じ項目の再選択でも同期が必要。
     checkRevision++;
     requestUpdate();
@@ -187,7 +185,7 @@ async function createAppMenu(
       text: "Finderで開く",
       enabled: canRevealInFinder,
       action: () => {
-        void store.set(revealInFinderAtom);
+        void store.set(handleEventAtom, AppEvent.REVEAL_IN_FINDER);
       },
     }),
   );
@@ -293,11 +291,11 @@ async function createAppMenu(
 
   const nextItems: MenuItem[] = [];
   const prevItems: MenuItem[] = [];
-  const moveItem = async (text: string, event: AppEvent, next: boolean) => {
+  const moveItem = async (text: string, event: SimpleAppEvent, next: boolean) => {
     const item = await own(
       MenuItem.new({
         text,
-        action: () => store.set(handleEventAtom, event),
+        action: () => void store.set(handleEventAtom, event),
         enabled: next ? canMoveNext : canMovePrev,
       }),
     );
@@ -402,9 +400,7 @@ async function createAppMenu(
                 MenuItem.new({
                   text: path,
                   action: () => {
-                    if (store.get(appViewMode) === AppViewMode.Image) {
-                      void store.set(openFileAtom, path);
-                    }
+                    void store.set(handleEventAtom, { event: AppEvent.OPEN_FILE, payload: path });
                   },
                 }),
               ),

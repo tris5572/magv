@@ -1,10 +1,11 @@
+import { type ArchiveSortRow } from "../types/data";
 import { atom } from "jotai";
 import { atomWithLazy } from "jotai/utils";
 import { normalizeArchiveSortKey } from "../utils/archiveSortShortcut";
 
 const DEFAULT_KEYS = "123456789".split("");
 export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 3_000;
-export type ArchiveSortRow = Readonly<{ key?: string; destination?: string }>;
+export type { ArchiveSortRow } from "../types/data";
 export const DEFAULT_ARCHIVE_SORT_ROWS: readonly ArchiveSortRow[] = DEFAULT_KEYS.map((key) => ({
   key,
 }));

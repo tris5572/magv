@@ -56,7 +56,7 @@ export const moveIndexAtom = atom(
     const dataSource = get($openingSourceAtom);
     const singleOrDouble = get(singleOrDoubleAtom);
 
-    if (!dataSource || index === undefined) {
+    if (!dataSource || index === undefined || !Number.isInteger(index) || index < 0) {
       return;
     }
 

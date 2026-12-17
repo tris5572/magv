@@ -1,5 +1,5 @@
 import { atom } from "jotai";
-import { AppEvent, type AppCommand } from "../../types/event";
+import { AppEvent, type AppCommand, type SimpleAppEvent } from "../../types/event";
 import {
   createExclamationAddedPath,
   createRenamedPathToExcludeExtensionName,
@@ -14,7 +14,7 @@ import {
 } from "../app";
 import { openFileAtom } from "./open";
 import { revealInFinderAtom } from "./finder";
-import { archiveSortShortcutAtom } from "./sorting";
+import { archiveSortShortcutAtom, canRunArchiveSort, currentArchiveSortRowsAtom } from "./sorting";
 import { appModeAtom, openingSourcePathWithoutExtension } from "./selectors";
 import {
   moveIndexAtom,
@@ -41,7 +41,11 @@ export const handleAppEvent = atom(null, async (get, set, event: AppCommand) => 
         return set(moveIndexAtom, { index: event.payload });
       case AppEvent.SORT_ARCHIVE:
         if (get(isOpeningRenameViewAtom)) return;
-        return set(archiveSortShortcutAtom, event.payload);
+        if (typeof event.payload === "string" || !event.payload.action)
+          return set(archiveSortShortcutAtom, event.payload);
+        if (!canRunArchiveSort(get) || !get(currentArchiveSortRowsAtom)?.includes(event.payload))
+          return;
+        return set(handleSimpleEventAtom, event.payload.action);
       case AppEvent.RENAME_SOURCE:
         set(isOpeningRenameViewAtom, false);
         return set(renameSourceAtom, (path) =>
@@ -51,7 +55,10 @@ export const handleAppEvent = atom(null, async (get, set, event: AppCommand) => 
     event satisfies never;
     return;
   }
+  return set(handleSimpleEventAtom, event);
+});
 
+const handleSimpleEventAtom = atom(null, async (get, set, event: SimpleAppEvent) => {
   const singleOrDouble = get(singleOrDoubleAtom);
   // 一部イベントではカーソルを非表示にする
   if (shouldHideCursorOnAppEvent(event)) {

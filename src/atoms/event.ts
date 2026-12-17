@@ -5,7 +5,6 @@ import { AppEvent, type AppCommand, type SimpleAppEvent } from "../types/event";
 import { archiveSortKeyFromEvent } from "../utils/archiveSortShortcut";
 import { getHorizontalSwitchEvent } from "../utils/event";
 import { appViewMode, isOpeningRenameViewAtom, pageDirectionAtom } from "./app";
-import { getArchiveSortDestination } from "./archiveSorting";
 import { keyboardConfigAtom } from "./config";
 import { logErrorAtom } from "./log";
 import { currentArchiveSortRowsAtom, handleAppEvent } from "./source";
@@ -22,7 +21,12 @@ export const handleEventAtom = atom(null, async (get, set, input: EventInput) =>
     if (!command) return;
     await set(handleAppEvent, command);
   } catch (error) {
-    const event = typeof command === "string" ? command : command?.event;
+    const event =
+      typeof command === "string"
+        ? command
+        : command?.event === AppEvent.SORT_ARCHIVE && typeof command.payload !== "string"
+          ? command.payload.action
+          : command?.event;
     set(logErrorAtom, error, failureMessage(event));
   }
 });
@@ -32,10 +36,12 @@ function resolveCommand(get: Getter, input: EventInput): AppCommand | undefined 
   if ("key" in input) {
     const key = archiveSortKeyFromEvent(input);
     // 取り消しと割り当て済みの振り分けキーは通常のキー設定より優先する。
-    if (key && (key === "0" || getArchiveSortDestination(get(currentArchiveSortRowsAtom), key))) {
+    const row = key ? get(currentArchiveSortRowsAtom)?.find((item) => item.key === key) : undefined;
+    const payload = key === "0" ? key : row;
+    if (payload && (payload === "0" || payload.destination || payload.action)) {
       if (get(isOpeningRenameViewAtom) || !canSortWithShortcut(input)) return;
       input.preventDefault();
-      return { event: AppEvent.SORT_ARCHIVE, payload: key };
+      return { event: AppEvent.SORT_ARCHIVE, payload };
     }
     return convertKeyboardEvent(input, get(keyboardConfigAtom), get(pageDirectionAtom));
   }

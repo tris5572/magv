@@ -109,7 +109,7 @@
 
 .archive-sort-destinations li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 0.8rem;
   padding: 0.5rem 0;
@@ -134,13 +134,12 @@
   color: #aab8b9;
 }
 
-.archive-sort-destinations span {
+.archive-sort-destinations select {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.archive-sort-muted,
 .archive-sort-footer {
   color: #aab8b9;
 }

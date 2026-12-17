@@ -1,5 +1,5 @@
 import { handleEventAtom } from "../atoms/event";
-import { AppEvent } from "../types/event";
+import { ARCHIVE_SORT_ACTIONS, AppEvent } from "../types/event";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import {
@@ -43,7 +43,7 @@ function ArchiveSortDestinationList() {
             <button
               type="button"
               key={index}
-              disabled={!row.destination || renaming || view !== AppViewMode.Image}
+              disabled={(!row.destination && !row.action) || renaming || view !== AppViewMode.Image}
               onClick={() => void handleEvent({ event: AppEvent.SORT_ARCHIVE, payload: row })}
               onMouseDown={(event) => event.preventDefault()}
               onKeyDown={(event) => {
@@ -52,7 +52,7 @@ function ArchiveSortDestinationList() {
                   if (event.repeat) event.preventDefault();
                 }
               }}
-              title={row.destination}
+              title={row.action ? ARCHIVE_SORT_ACTIONS[row.action] : row.destination}
             >
               <ArchiveSortDestination
                 key={rowKey}
@@ -69,7 +69,9 @@ function ArchiveSortDestinationList() {
 
 function ArchiveSortDestination({ row, expiresAt }: { row: ArchiveSortRow; expiresAt?: number }) {
   const { key, destination: path } = row;
-  const name = path?.split("/").filter(Boolean).at(-1) ?? path;
+  const name = row.action
+    ? ARCHIVE_SORT_ACTIONS[row.action]
+    : (path?.split("/").filter(Boolean).at(-1) ?? path);
   // 再表示時には残り時間から再開し、表示中の再描画では遅延を変えない。
   const [remainingMs] = useState(() =>
     expiresAt === undefined ? undefined : Math.max(0, expiresAt - performance.now()),

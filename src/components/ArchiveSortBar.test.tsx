@@ -1,3 +1,4 @@
+import { AppEvent } from "../types/event";
 import { createStore, Provider } from "jotai";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -107,6 +108,13 @@ test("修飾キーを含む割り当てと空欄を設定順に表示し、使�
   expect(markup).toContain("<kbd>-</kbd><span>-</span>");
   expect(markup.match(/class="is-highlighted"/g)).toHaveLength(1);
   expect(markup).toContain('class="is-highlighted"><kbd>⌃⇧A</kbd><span>books</span>');
+});
+
+test("キーがない操作でも一覧のボタンを有効にする", () => {
+  const markup = renderBar([{ action: AppEvent.ADD_EXCLAMATION_MARK }]);
+  expect(markup).toContain(
+    '<button type="button" title="! を追加"><span><kbd>-</kbd><span>! を追加</span>',
+  );
 });
 
 test("キーがなくても移動先のあるボタンだけを有効にする", () => {

@@ -1,11 +1,11 @@
-import { type ArchiveSortRow } from "../types/data";
+import { isArchiveSortAction, type ArchiveSortRow } from "../types/event";
 import { atom } from "jotai";
 import { atomWithLazy } from "jotai/utils";
 import { normalizeArchiveSortKey } from "../utils/archiveSortShortcut";
 
 const DEFAULT_KEYS = "123456789".split("");
 export const ARCHIVE_SORT_HIGHLIGHT_DURATION_MS = 3_000;
-export type { ArchiveSortRow } from "../types/data";
+export type { ArchiveSortRow } from "../types/event";
 export const DEFAULT_ARCHIVE_SORT_ROWS: readonly ArchiveSortRow[] = DEFAULT_KEYS.map((key) => ({
   key,
 }));
@@ -20,13 +20,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function getArchiveSortDestination(
-  rows: readonly ArchiveSortRow[] | undefined,
-  key: string,
-) {
-  return rows?.find((row) => row.key === key)?.destination;
-}
-
 function readDestination(value: unknown) {
   return typeof value === "string" && value.startsWith("/") ? value : undefined;
 }
@@ -38,9 +31,14 @@ function readRows(entries: readonly unknown[]): ArchiveSortRow[] {
 
     const key = typeof entry.key === "string" ? normalizeArchiveSortKey(entry.key) : undefined;
     const destination = readDestination(entry.destination);
-    if (!key || usedKeys.has(key)) return destination ? { destination } : {};
+    const target = isArchiveSortAction(entry.action)
+      ? { action: entry.action }
+      : destination
+        ? { destination }
+        : {};
+    if (!key || usedKeys.has(key)) return target;
     usedKeys.add(key);
-    return destination ? { key, destination } : { key };
+    return { key, ...target };
   });
 }
 
@@ -120,7 +118,8 @@ export const setArchiveSortRowsAtom = atom(
     const isDefault =
       rows.length === DEFAULT_ARCHIVE_SORT_ROWS.length &&
       DEFAULT_ARCHIVE_SORT_ROWS.every(
-        ({ key }, index) => rows[index]?.key === key && !rows[index]?.destination,
+        ({ key }, index) =>
+          rows[index]?.key === key && !rows[index]?.destination && !rows[index]?.action,
       );
     if (isDefault) delete config[folder];
     else config[folder] = rows;

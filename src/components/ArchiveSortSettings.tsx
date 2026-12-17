@@ -10,6 +10,7 @@ import {
   type ArchiveSortRow,
 } from "../atoms/archiveSorting";
 import { openingFolderPathAtom } from "../atoms/source";
+import { ARCHIVE_SORT_ACTIONS, isArchiveSortAction } from "../types/event";
 import { AppViewMode } from "../types/app";
 import {
   archiveSortKeyFromEvent,
@@ -117,7 +118,7 @@ function SettingsDialog() {
 
       const selected = path.replace(/\/+$/, "") || "/";
       if (index === undefined) setFolder(selected);
-      else updateRow(index, { destination: selected });
+      else updateRow(index, { destination: selected, action: undefined });
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -169,13 +170,13 @@ function SettingsDialog() {
 
         {folder && (
           <section aria-labelledby="archive-sort-destination-title">
-            <h2 id="archive-sort-destination-title">キーごとの移動先</h2>
+            <h2 id="archive-sort-destination-title">振り分け先と操作</h2>
             <p id="archive-sort-key-help" className="archive-sort-key-help">
               キー欄を選び、使いたい英数字を押す。Shift・Control・Option・Command
               も組み合わせられる。
             </p>
             <ol ref={rowsRef} className="archive-sort-destinations">
-              {rows.map(({ key, destination }, index) => {
+              {rows.map(({ key, destination, action }, index) => {
                 const label = `${index + 1} 行目`;
                 return (
                   <li key={index}>
@@ -198,21 +199,36 @@ function SettingsDialog() {
                         ×
                       </button>
                     </div>
-                    <span title={destination} className={destination ? "" : "archive-sort-muted"}>
-                      {destination ?? "未設定"}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`${label}の移動先を選択`}
-                      onClick={() => void pickFolder(index)}
+                    <select
+                      aria-label={`${label}の移動先または操作`}
+                      title={destination}
+                      value={action ?? ""}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        if (value === "folder") void pickFolder(index);
+                        else if (isArchiveSortAction(value))
+                          updateRow(index, { action: value, destination: undefined });
+                      }}
                     >
-                      選択…
-                    </button>
+                      {!action && (
+                        <option value="" disabled>
+                          {destination ?? "未設定"}
+                        </option>
+                      )}
+                      <option value="folder">移動先フォルダを選択…</option>
+                      {Object.entries(ARCHIVE_SORT_ACTIONS).map(([value, name]) => (
+                        <option key={value} value={value}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
                     <button
                       type="button"
-                      aria-label={`${label}の移動先を解除`}
-                      disabled={!destination}
-                      onClick={() => updateRow(index, { destination: undefined })}
+                      aria-label={`${label}の移動先または操作を解除`}
+                      disabled={!destination && !action}
+                      onClick={() =>
+                        updateRow(index, { destination: undefined, action: undefined })
+                      }
                     >
                       解除
                     </button>

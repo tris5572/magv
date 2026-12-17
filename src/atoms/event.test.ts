@@ -6,7 +6,11 @@ import { revealItemInDir } from "../api/opener";
 import { AppViewMode } from "../types/app";
 import { AppEvent } from "../types/event";
 import { extractArchiveImages } from "../utils/archive";
-import { getPathKind, createRenamedPathToExcludeExtensionName } from "../utils/files";
+import {
+  createExclamationAddedPath,
+  getPathKind,
+  createRenamedPathToExcludeExtensionName,
+} from "../utils/files";
 import { getImageOrientation, searchAtBrowser } from "../utils/utils";
 import {
   appViewMode,
@@ -123,4 +127,59 @@ test("振り分けボタンはリネーム中には無効で、移動失敗は�
   await store.set(handleEventAtom, sort);
   expect(store.get(archiveSortErrorAtom)).toContain("denied");
   expect(store.get(logMessageAtom)).toBe("");
+});
+
+test("キーなしのボタンと割り当てたキーで同じ記号を追加し、従来のShift+1も維持する", async () => {
+  const store = createStore();
+  vi.stubGlobal("window", { localStorage: { getItem: () => null, setItem: vi.fn() } });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  await store.set(handleEventAtom, open);
+  store.set(setArchiveSortRowsAtom, "/books", [
+    { action: AppEvent.ADD_EXCLAMATION_MARK },
+    { key: "f", action: AppEvent.ADD_EXCLAMATION_MARK },
+  ]);
+  const payload = store.get(currentArchiveSortRowsAtom)![0];
+  const button = { event: AppEvent.SORT_ARCHIVE, payload } as const;
+  vi.mocked(createExclamationAddedPath).mockImplementation(async (path) =>
+    path.replace("/books/", "/books/!"),
+  );
+  await store.set(handleEventAtom, button);
+  expect(rename).toHaveBeenLastCalledWith("/books/a.zip", "/books/!a.zip");
+  const key = {
+    key: "f",
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    preventDefault: vi.fn(),
+  };
+  await store.set(handleEventAtom, key as unknown as KeyboardEvent);
+  expect(rename).toHaveBeenLastCalledWith("/books/!a.zip", "/books/!!a.zip");
+  expect(searchAtBrowser).not.toHaveBeenCalled();
+  await store.set(handleEventAtom, {
+    ...key,
+    key: "!",
+    code: "Digit1",
+    shiftKey: true,
+  } as unknown as KeyboardEvent);
+  expect(rename).toHaveBeenLastCalledWith("/books/!!a.zip", "/books/!!!a.zip");
+  store.set(setArchiveSortRowsAtom, "/books", []);
+  await store.set(handleEventAtom, button);
+  expect(rename).toHaveBeenCalledTimes(3);
+  expect(moveArchive).not.toHaveBeenCalled();
+});
+
+test("操作を割り当てたボタンでも検索の失敗を通知する", async () => {
+  const store = createStore();
+  vi.stubGlobal("window", { localStorage: { getItem: () => null, setItem: vi.fn() } });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  await store.set(handleEventAtom, open);
+  store.set(setArchiveSortRowsAtom, "/books", [{ action: AppEvent.SEARCH_FILE_NAME }]);
+  const payload = store.get(currentArchiveSortRowsAtom)![0];
+  vi.mocked(searchAtBrowser).mockRejectedValueOnce("offline");
+  await store.set(handleEventAtom, { event: AppEvent.SORT_ARCHIVE, payload });
+  expect(store.get(logMessageAtom)).toBe("ブラウザで検索できなかった: offline\n");
 });

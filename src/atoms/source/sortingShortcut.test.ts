@@ -55,7 +55,7 @@ describe("アーカイブの振り分け", () => {
         vi.mocked(searchAtBrowser).mockClear();
       }
       store.set(setArchiveSortRowsAtom, "/inbox", [
-        ...DEFAULT_ARCHIVE_SORT_ROWS.slice(0, -1),
+        ...DEFAULT_ARCHIVE_SORT_ROWS.filter((row) => row.key !== assignedKey),
         { key: assignedKey, destination: "/sorted" },
       ]);
 

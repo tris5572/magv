@@ -1,5 +1,7 @@
 .archive-sort-bar {
   flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem;
   min-width: 0;
   background: #161a1b;
   color: #eef2f2;
@@ -8,7 +10,9 @@
 
 .archive-sort-bar > div {
   display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(6.4rem, 100%), 1fr));
+  max-height: 30vh;
+  overflow-y: auto;
 }
 
 .archive-sort-bar button {
@@ -28,6 +32,11 @@
   background-color: #213032;
 }
 
+.archive-sort-bar .archive-sort-undo:disabled {
+  opacity: 0.2;
+}
+
+.archive-sort-bar .archive-sort-undo,
 .archive-sort-bar button + button {
   border-left: 1px solid #333c3e;
 }

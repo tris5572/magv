@@ -96,10 +96,15 @@
 .archive-sort-destinations {
   display: grid;
   padding: 0 0.8rem;
+  margin-bottom: 0.8rem;
   list-style: none;
   border: 1px solid #333c3e;
   border-radius: 0.7rem;
   background: #111516;
+}
+
+.archive-sort-destinations:empty {
+  display: none;
 }
 
 .archive-sort-destinations li {
@@ -129,13 +134,12 @@
   color: #aab8b9;
 }
 
-.archive-sort-destinations span {
+.archive-sort-destinations select {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.archive-sort-muted,
 .archive-sort-footer {
   color: #aab8b9;
 }

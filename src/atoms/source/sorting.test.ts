@@ -17,6 +17,7 @@ import { logMessageAtom } from "../log";
 import {
   viewingImageAtom,
   archiveSortHighlightAtom,
+  archiveSortUndoAtom,
   archiveSortShortcutAtom,
   currentArchiveSortRowsAtom,
   handleAppEvent,
@@ -28,6 +29,25 @@ import {
 } from "../source";
 
 describe("アーカイブの振り分け", () => {
+  test("上部の取り消しは移動後に有効になり、取り消し中の連打を防ぐ", async () => {
+    const store = createStore();
+    store.set(setArchiveSortRowsAtom, "/inbox", inboxRows);
+    await store.set(openFileAtom, second);
+    expect(store.get(archiveSortUndoAtom)).toBeUndefined();
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: moved, identity: "id" });
+    await store.set(archiveSortShortcutAtom, "1");
+    expect(store.get(archiveSortUndoAtom)).toEqual({ from: second, to: moved, enabled: true });
+
+    const undo = { event: AppEvent.SORT_ARCHIVE, payload: "0" } as const;
+    vi.mocked(moveArchive).mockResolvedValueOnce({ path: second, identity: "id" });
+    const pending = store.set(handleAppEvent, undo);
+    expect(store.get(archiveSortUndoAtom)?.enabled).toBe(false);
+    await store.set(handleAppEvent, undo);
+    await pending;
+    expect(moveArchive).toHaveBeenCalledTimes(2);
+    expect(store.get(archiveSortUndoAtom)).toBeUndefined();
+  });
+
   test("振り分け後に次のアーカイブを表示し、取り消すと元のページを開いて最新の一覧で前後移動する", async () => {
     const store = createStore();
     store.set(singleOrDoubleAtom, "single");

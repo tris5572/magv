@@ -1,6 +1,6 @@
 import { errorMessage } from "../../utils/error";
 import { moveArchive } from "../../api/archive";
-import { atom } from "jotai";
+import { atom, type Getter } from "jotai";
 import {
   ARCHIVE_SORT_HIGHLIGHT_DURATION_MS,
   DEFAULT_ARCHIVE_SORT_ROWS,
@@ -54,12 +54,24 @@ export const archiveSortHighlightAtom = atom((get) => {
 
 type SortTarget = string | ArchiveSortRow;
 
-export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortTarget) => {
-  if (get($movingArchiveAtom) || get($pendingOpenAtom) || get($renamingArchiveAtom)) return;
+export function canRunArchiveSort(get: Getter, undo = false) {
+  return (
+    !get($movingArchiveAtom) &&
+    !get($pendingOpenAtom) &&
+    !get($renamingArchiveAtom) &&
+    (undo || get($openingArchiveFileAtom) === get($viewingArchiveFileAtom))
+  );
+}
 
+export const archiveSortUndoAtom = atom((get) => {
+  const move = get($lastArchiveMoveAtom);
+  return move && { from: move.from, to: move.to, enabled: canRunArchiveSort(get, true) };
+});
+
+export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortTarget) => {
   const archiveFile = get($openingArchiveFileAtom);
   const undo = target === "0";
-  if (!undo && archiveFile !== get($viewingArchiveFileAtom)) return;
+  if (!canRunArchiveSort(get, undo)) return;
 
   const currentFile = archiveFile && get(archiveFile);
   const lastMove = get($lastArchiveMoveAtom);

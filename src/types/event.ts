@@ -1,5 +1,3 @@
-import { type ArchiveSortRow } from "./data";
-
 export const AppEvent = {
   OPEN_FILE: "OPEN_FILE",
   MOVE_INDEX: "MOVE_INDEX",
@@ -46,9 +44,31 @@ export type AppEvent = (typeof AppEvent)[keyof typeof AppEvent];
 type CommandWithPayload =
   | { event: typeof AppEvent.OPEN_FILE; payload: string }
   | { event: typeof AppEvent.MOVE_INDEX; payload: number }
-  | { event: typeof AppEvent.SORT_ARCHIVE; payload: string | ArchiveSortRow }
+  | { event: typeof AppEvent.SORT_ARCHIVE; payload: "0" | ArchiveSortRow }
   | { event: typeof AppEvent.RENAME_SOURCE; payload: string };
 
 /** キー設定などから引数なしで実行できる操作。 */
 export type SimpleAppEvent = Exclude<AppEvent, CommandWithPayload["event"]>;
+
+export const ARCHIVE_SORT_ACTIONS = {
+  [AppEvent.ADD_EXCLAMATION_MARK]: "! を追加",
+  [AppEvent.OPEN_RENAME_VIEW]: "名前を変更",
+  [AppEvent.SEARCH_FILE_NAME]: "名前で検索",
+  [AppEvent.REVEAL_IN_FINDER]: "Finderで表示",
+  [AppEvent.SWITCH_PREV_SOURCE]: "前のアーカイブ",
+  [AppEvent.SWITCH_NEXT_SOURCE]: "次のアーカイブ",
+  [AppEvent.SWITCH_RANDOM_SOURCE]: "ランダムに開く",
+} as const satisfies Partial<Record<SimpleAppEvent, string>>;
+
+export type ArchiveSortAction = keyof typeof ARCHIVE_SORT_ACTIONS;
+export type ArchiveSortRow = Readonly<{
+  key?: string;
+  destination?: string;
+  action?: ArchiveSortAction;
+}>;
+
+export function isArchiveSortAction(value: unknown): value is ArchiveSortAction {
+  return typeof value === "string" && Object.hasOwn(ARCHIVE_SORT_ACTIONS, value);
+}
+
 export type AppCommand = SimpleAppEvent | CommandWithPayload;

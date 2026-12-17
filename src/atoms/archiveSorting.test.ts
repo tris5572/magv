@@ -1,3 +1,4 @@
+import { AppEvent } from "../types/event";
 import { createStore } from "jotai";
 import {
   DEFAULT_ARCHIVE_SORT_ROWS,
@@ -85,6 +86,43 @@ test("従来の割り当てを引き継ぎ、英字、空欄、並び順をフ�
   expect(createStore().get(archiveSortConfigAtom)).toEqual({});
 });
 
+test("フォルダごとに0行、少数行、初期設定に追加した空行をそのまま復元する", () => {
+  const config = {
+    "/empty": [],
+    "/short": [{ key: "1" }],
+    "/more": [...DEFAULT_ARCHIVE_SORT_ROWS, {}],
+  };
+  for (const [folder, rows] of Object.entries(config)) {
+    store.set(setArchiveSortRowsAtom, folder, rows);
+  }
+  expect(createStore().get(archiveSortConfigAtom)).toEqual(config);
+});
+
+test("初期キーに割り当てた操作を復元し、許可していない操作は読み込まない", () => {
+  const rows = [
+    { key: "1", action: AppEvent.ADD_EXCLAMATION_MARK },
+    ...DEFAULT_ARCHIVE_SORT_ROWS.slice(1),
+  ];
+  store.set(setArchiveSortRowsAtom, "/books", rows);
+  expect(createStore().get(archiveSortConfigAtom)["/books"]).toEqual(rows);
+
+  data.set(
+    "magv.archiveSorting.v2",
+    JSON.stringify({
+      "/books": [
+        { action: "toString" },
+        { action: AppEvent.RENAME_SOURCE },
+        { action: AppEvent.SEARCH_FILE_NAME, destination: "/other" },
+      ],
+    }),
+  );
+  expect(createStore().get(archiveSortConfigAtom)["/books"]).toEqual([
+    {},
+    {},
+    { action: AppEvent.SEARCH_FILE_NAME },
+  ]);
+});
+
 test("永続化に失敗したときは保存済みの設定を維持する", () => {
   const rows = [{ key: "a", destination: "/first" }, ...DEFAULT_ARCHIVE_SORT_ROWS.slice(1)];
   store.set(setArchiveSortRowsAtom, "/books", rows);
@@ -125,7 +163,6 @@ test("既存の単独キーと修飾キーの組み合わせを区別し、予�
     { destination: "/duplicate" },
     {},
     { key: "alt+0", destination: "/zero" },
-    {},
     {},
     {},
   ]);

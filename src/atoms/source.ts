@@ -22,5 +22,6 @@ export { moveIndexAtom } from "./source/page";
 export {
   currentArchiveSortRowsAtom,
   archiveSortHighlightAtom,
+  archiveSortUndoAtom,
   archiveSortShortcutAtom,
 } from "./source/sorting";

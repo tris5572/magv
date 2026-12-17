@@ -63,6 +63,11 @@ export function canRunArchiveSort(get: Getter, undo = false) {
   );
 }
 
+export const archiveSortUndoAtom = atom((get) => {
+  const move = get($lastArchiveMoveAtom);
+  return move && { from: move.from, to: move.to, enabled: canRunArchiveSort(get, true) };
+});
+
 export const archiveSortShortcutAtom = atom(null, async (get, set, target: SortTarget) => {
   const archiveFile = get($openingArchiveFileAtom);
   const undo = target === "0";

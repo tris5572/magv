@@ -53,7 +53,7 @@ export function KeyboardSettings({ setError }: { setError: (text: string) => voi
 
   return (
     <section className="keyboard-settings">
-      <p className="archive-sort-key-help" id="keyboard-help">
+      <p className="settings-key-help" id="keyboard-help">
         キー欄を選んで使いたいキーを押す。修飾キーも組み合わせられる。
         <br />
         振り分け機能とキーが重なる場合は、振り分けが優先される。
@@ -75,7 +75,7 @@ export function KeyboardSettings({ setError }: { setError: (text: string) => voi
               <tr key={index}>
                 <th scope="row">{labels[row.event]}</th>
                 <td>
-                  <div className="archive-sort-key">
+                  <div className="settings-key">
                     <input
                       readOnly
                       value={formatShortcut(row)}

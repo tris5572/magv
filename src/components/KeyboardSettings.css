@@ -19,11 +19,11 @@
   font-weight: normal;
 }
 
-.keyboard-settings .archive-sort-key {
+.keyboard-settings .settings-key {
   justify-content: center;
 }
 
-.keyboard-settings .archive-sort-key input {
+.keyboard-settings .settings-key input {
   width: 12rem;
   text-align: center;
 }

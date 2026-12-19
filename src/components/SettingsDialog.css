@@ -1,0 +1,113 @@
+.settings-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(68rem, calc(100% - 3.2rem));
+  max-height: calc(100% - 3.2rem);
+  overflow: hidden;
+  color-scheme: dark;
+  color: #eef2f2;
+  background: #161a1b;
+  border: 1px solid #3b4547;
+  border-radius: 1.2rem;
+  box-shadow: 0 1.2rem 4rem #0008;
+  font-size: 1.3rem;
+}
+
+.settings-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.settings-dialog::backdrop {
+  background: #000a;
+}
+
+.settings-header,
+.settings-content,
+.settings-footer {
+  padding: 1.4rem 1.8rem;
+}
+
+.settings-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #333c3e;
+}
+
+.settings-header h1 {
+  font-size: 1.8rem;
+}
+
+.settings-content {
+  min-inline-size: 0;
+  overflow: auto;
+  border: 0;
+}
+
+.settings-dialog h2 {
+  margin: 1.6rem 0 0.7rem;
+  font-size: inherit;
+}
+
+.settings-dialog button,
+.settings-dialog select,
+.settings-dialog input {
+  min-width: 0;
+  color: inherit;
+  background: #242b2d;
+  border: 1px solid #465153;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  font: inherit;
+}
+
+.settings-dialog button {
+  white-space: nowrap;
+}
+
+.settings-dialog button:enabled:hover {
+  background: #343e40;
+}
+
+.settings-dialog button:disabled,
+.settings-dialog select:disabled {
+  opacity: 0.55;
+}
+
+.settings-dialog :focus-visible {
+  outline: 2px solid #83d2cd;
+  outline-offset: 1px;
+}
+
+.settings-key {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.settings-key-help {
+  margin-bottom: 0.7rem;
+  color: #aab8b9;
+}
+
+.settings-footer {
+  color: #aab8b9;
+  border-top: 1px solid #333c3e;
+}
+
+.settings-footer [role="alert"] {
+  color: #ffc2b9;
+}
+
+.settings-header nav {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.settings-header button[aria-pressed="true"] {
+  color: #b1f0ec;
+  background: #244241;
+  border-color: #579a95;
+}

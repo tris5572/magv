@@ -1,5 +1,6 @@
+import { SettingsIcon } from "./SettingsIcon";
 import { useAtom } from "jotai";
-import type { KeyboardEvent } from "react";
+import { useState, type Dispatch, type SetStateAction, type KeyboardEvent } from "react";
 import {
   canReverse,
   DEFAULT_KEYBOARD_CONFIG,
@@ -8,8 +9,10 @@ import {
 } from "../atoms/config";
 import type { KeyboardConfig } from "../types/config";
 import { AppEvent, ARCHIVE_SORT_ACTIONS, type SimpleAppEvent } from "../types/event";
-import { formatShortcut, isReserved, shortcutFromEvent } from "../utils/keyboard";
+import { formatShortcut, isReserved, shortcutFromEvent, sameShortcut } from "../utils/keyboard";
 import "./KeyboardSettings.css";
+
+const saveFailure = "設定を保存できなかった。";
 
 const labels: Partial<Record<SimpleAppEvent, string>> = {
   ...ARCHIVE_SORT_ACTIONS,
@@ -21,8 +24,13 @@ const labels: Partial<Record<SimpleAppEvent, string>> = {
   [AppEvent.MOVE_LAST_PAGE]: "最後の画像",
 };
 
-export function KeyboardSettings({ setError }: { setError: (text: string) => void }) {
+export function KeyboardSettings({ setError }: { setError: Dispatch<SetStateAction<string>> }) {
   const [rows, save] = useAtom(keyboardConfigAtom);
+
+  const [query, setQuery] = useState("");
+  const visibleRows = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => labels[row.event]?.toLowerCase().includes(query.trim().toLowerCase()));
 
   function update(index: number, changes: Partial<KeyboardConfig>) {
     const next = { ...rows[index], ...changes };
@@ -34,7 +42,7 @@ export function KeyboardSettings({ setError }: { setError: (text: string) => voi
       save(rows.map((row, i) => (i === index ? next : row)));
       setError("");
     } catch {
-      setError("設定を保存できなかった。");
+      setError(saveFailure);
     }
   }
 
@@ -53,26 +61,48 @@ export function KeyboardSettings({ setError }: { setError: (text: string) => voi
 
   return (
     <section className="keyboard-settings">
-      <p className="settings-key-help" id="keyboard-help">
-        キー欄を選んで使いたいキーを押す。修飾キーも組み合わせられる。
-        <br />
-        振り分け機能とキーが重なる場合は、振り分けが優先される。
-      </p>
+      <div className="keyboard-tools">
+        <label>
+          <SettingsIcon name="search" />
+          <input
+            type="search"
+            placeholder="操作名で検索"
+            aria-label="操作名で検索"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.currentTarget.value);
+              setError((message) => (message === saveFailure ? message : ""));
+            }}
+          />
+        </label>
+        <p className="settings-key-help" id="keyboard-help">
+          キー欄を選んで新しいキーを押す。
+          <br />
+          振り分けと重なる場合は振り分けを優先。
+        </p>
+      </div>
       <table>
         <thead>
           <tr>
             <th>操作（右開き）</th>
             <th>キー</th>
-            <th>左開き反転</th>
-            <th>初期値に戻す</th>
+            <th>
+              左開き<span>反転</span>
+            </th>
+            <th>
+              初期値<span>に戻す</span>
+            </th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => {
+          {visibleRows.map(({ row, index }) => {
             const original = DEFAULT_KEYBOARD_CONFIG[index];
+            const changed =
+              !sameShortcut(row, original) ||
+              Boolean(row.isHorizontalSwitch) !== Boolean(original.isHorizontalSwitch);
             const label = labels[row.event] + "（初期値 " + formatShortcut(original) + "）";
             return (
-              <tr key={index}>
+              <tr key={index} className={changed ? "changed" : undefined}>
                 <th scope="row">{labels[row.event]}</th>
                 <td>
                   <div className="settings-key">
@@ -110,6 +140,7 @@ export function KeyboardSettings({ setError }: { setError: (text: string) => voi
                   <button
                     type="button"
                     aria-label={label + "に戻す"}
+                    disabled={!changed}
                     title="キーと反転を初期値に戻す"
                     onClick={() =>
                       update(index, {
@@ -118,6 +149,7 @@ export function KeyboardSettings({ setError }: { setError: (text: string) => voi
                       })
                     }
                   >
+                    {changed && <SettingsIcon name="reset" />}
                     {formatShortcut(original)}
                   </button>
                 </td>
@@ -126,6 +158,9 @@ export function KeyboardSettings({ setError }: { setError: (text: string) => voi
           })}
         </tbody>
       </table>
+      {!visibleRows.length && (
+        <p role="status">該当する操作がない。別の操作名で検索してください。</p>
+      )}
     </section>
   );
 }

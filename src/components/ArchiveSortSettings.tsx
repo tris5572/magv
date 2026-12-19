@@ -17,6 +17,7 @@ import {
   formatArchiveSortKey,
   normalizeArchiveSortKey,
 } from "../utils/archiveSortShortcut";
+import { KeyboardSettings } from "./KeyboardSettings";
 import "./ArchiveSortSettings.css";
 
 export function ArchiveSortSettings() {
@@ -34,6 +35,7 @@ function SettingsDialog() {
   const setViewMode = useSetAtom(appViewMode);
   const [folder, setFolder] = useState(() => currentFolder ?? Object.keys(config)[0] ?? "");
   const [isPicking, setIsPicking] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
   const [error, setError] = useState("");
 
   useLayoutEffect(() => {
@@ -137,13 +139,34 @@ function SettingsDialog() {
       }}
     >
       <header className="archive-sort-header">
-        <h1 id="archive-sort-title">アーカイブの振り分け</h1>
+        <h1 id="archive-sort-title">設定</h1>
+        <nav aria-label="設定の種類">
+          {["アーカイブの振り分け", "操作キー"].map((name, index) => (
+            <button
+              type="button"
+              key={name}
+              disabled={isPicking}
+              aria-pressed={keyboard === (index === 1)}
+              onClick={() => {
+                setKeyboard(index === 1);
+                setError("");
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
         <button type="button" disabled={isPicking} onClick={close}>
           閉じる
         </button>
       </header>
 
-      <fieldset className="archive-sort-content" disabled={isPicking}>
+      {keyboard && (
+        <div className="archive-sort-content">
+          <KeyboardSettings setError={setError} />
+        </div>
+      )}
+      <fieldset hidden={keyboard} className="archive-sort-content" disabled={isPicking}>
         <div className="archive-sort-source">
           <label htmlFor="archive-sort-source">振り分け元フォルダ</label>
           <select

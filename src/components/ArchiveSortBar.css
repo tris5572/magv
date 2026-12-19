@@ -3,9 +3,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 6rem;
   min-width: 0;
-  background: #161a1b;
+  background: var(--panel);
   color: #eef2f2;
-  border-bottom: 1px solid #333c3e;
+  border-bottom: 1px solid var(--line);
 }
 
 .archive-sort-bar > div {
@@ -29,7 +29,7 @@
 }
 
 .archive-sort-bar button:enabled:hover {
-  background-color: #213032;
+  background-color: #212944;
 }
 
 .archive-sort-bar .archive-sort-undo:disabled {
@@ -38,7 +38,7 @@
 
 .archive-sort-bar .archive-sort-undo,
 .archive-sort-bar button + button {
-  border-left: 1px solid #333c3e;
+  border-left: 1px solid var(--line);
 }
 
 .archive-sort-bar button > span {
@@ -54,9 +54,9 @@
   height: 1.8rem;
   padding-inline: 0.2rem;
   overflow: hidden;
-  color: #b8e9e5;
-  background: #213032;
-  border: 1px solid #394e50;
+  color: var(--accent);
+  background: #212944;
+  border: 1px solid #435070;
   border-radius: 0.4rem;
   font-size: 1.2rem;
   line-height: 1.6rem;
@@ -84,14 +84,14 @@
 
 @keyframes archive-sort-destination-highlight {
   from {
-    background-color: #265e58;
+    background-color: #41447e;
   }
 }
 
 @keyframes archive-sort-key-highlight {
   from {
-    background-color: #28635e;
-    border-color: #bcf2ea;
+    background-color: #243563;
+    border-color: var(--accent);
   }
 }
 
@@ -107,5 +107,5 @@
 }
 
 .archive-sort-bar button:not([title]) span > span {
-  color: #aab8b9;
+  color: var(--muted);
 }

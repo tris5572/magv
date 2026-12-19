@@ -6,8 +6,8 @@
   overflow: hidden;
   color-scheme: dark;
   color: #eef2f2;
-  background: #161a1b;
-  border: 1px solid #3b4547;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 1.2rem;
   box-shadow: 0 1.2rem 4rem #0008;
   font-size: 1.3rem;
@@ -34,7 +34,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-bottom: 1px solid #333c3e;
+  border-bottom: 1px solid var(--line);
 }
 
 .settings-header h1 {
@@ -57,8 +57,8 @@
 .settings-dialog input {
   min-width: 0;
   color: inherit;
-  background: #242b2d;
-  border: 1px solid #465153;
+  background: #20263e;
+  border: 1px solid #424d70;
   border-radius: 0.5rem;
   padding: 0.5rem 0.8rem;
   font: inherit;
@@ -68,8 +68,8 @@
   white-space: nowrap;
 }
 
-.settings-dialog button:enabled:hover {
-  background: #343e40;
+.settings-dialog button:enabled:not([aria-pressed="true"]):hover {
+  background: #323c5d;
 }
 
 .settings-dialog button:disabled,
@@ -78,7 +78,7 @@
 }
 
 .settings-dialog :focus-visible {
-  outline: 2px solid #83d2cd;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -89,12 +89,12 @@
 
 .settings-key-help {
   margin-bottom: 0.7rem;
-  color: #aab8b9;
+  color: var(--muted);
 }
 
 .settings-footer {
-  color: #aab8b9;
-  border-top: 1px solid #333c3e;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
 }
 
 .settings-footer [role="alert"] {
@@ -107,7 +107,7 @@
 }
 
 .settings-header button[aria-pressed="true"] {
-  color: #b1f0ec;
-  background: #244241;
-  border-color: #579a95;
+  color: var(--accent);
+  background: #203553;
+  border-color: #5995bd;
 }

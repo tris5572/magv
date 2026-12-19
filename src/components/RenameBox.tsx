@@ -14,13 +14,15 @@ const RENAME_BOX_STYLE: CSSProperties = {
   top: "50%",
   left: "50%",
   transform: "translate(-50%, -50%)",
-  minWidth: "20%",
-  maxWidth: "30%",
-  backgroundColor: "hsl(0 0% 100% / 0.6)",
-  color: "hsl(180 10% 5%)",
+  width: "min(42rem, 90%)",
+  overflowWrap: "anywhere",
+  backgroundColor: "var(--panel)",
+  color: "var(--muted)",
   backdropFilter: "blur(8px)",
-  padding: "1rem",
-  borderRadius: "0.5rem",
+  padding: "1.6rem",
+  border: "1px solid var(--line)",
+  boxShadow: "0 10px 40px #0008",
+  borderRadius: "1.6rem",
 };
 
 /** ファイル名のスタイル */
@@ -32,11 +34,11 @@ const FILE_NAME_STYLE: CSSProperties = {
 /** テキストボックスのスタイル */
 const TEXT_BOX_STYLE: CSSProperties = {
   width: "100%",
-  backgroundColor: "hsl(0 0% 100% / 0.6)",
+  backgroundColor: "#090b19",
   borderRadius: "0.5rem",
-  padding: "0.5rem 0.25rem",
+  padding: "0.8rem",
   margin: "0.25rem 0",
-  border: "1px solid hsl(180 10% 50%)",
+  border: "1px solid var(--accent)",
   fontSize: "1.4rem",
 };
 
@@ -87,6 +89,7 @@ export function RenameBox() {
         <div>
           <input
             type="text"
+            aria-label="ファイル名"
             style={TEXT_BOX_STYLE}
             ref={inputRef}
             defaultValue={defaultValue}

@@ -15,9 +15,9 @@
   padding: 0 0.8rem;
   margin-bottom: 0.8rem;
   list-style: none;
-  border: 1px solid #333c3e;
+  border: 1px solid var(--line);
   border-radius: 0.7rem;
-  background: #111516;
+  background: #090d1d;
 }
 
 .archive-sort-destinations:empty {
@@ -33,7 +33,7 @@
 }
 
 .archive-sort-destinations li + li {
-  border-top: 1px solid #2a3335;
+  border-top: 1px solid var(--line);
 }
 
 .archive-sort-reorder {

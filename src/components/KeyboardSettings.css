@@ -7,7 +7,7 @@
 .keyboard-settings th,
 .keyboard-settings td {
   padding: 0.45rem;
-  border-bottom: 1px solid #333c3e;
+  border-bottom: 1px solid var(--line);
   text-align: center;
 }
 
@@ -31,7 +31,7 @@
 .keyboard-settings input[type="checkbox"] {
   width: 1.6rem;
   height: 1.6rem;
-  accent-color: #83d2cd;
+  accent-color: var(--accent);
 }
 
 .keyboard-settings td:last-child button {

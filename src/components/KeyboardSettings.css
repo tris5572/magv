@@ -1,0 +1,40 @@
+.keyboard-settings table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.keyboard-settings th,
+.keyboard-settings td {
+  padding: 0.45rem;
+  border-bottom: 1px solid #333c3e;
+  text-align: center;
+}
+
+.keyboard-settings th:first-child {
+  text-align: left;
+}
+
+.keyboard-settings tbody th {
+  font-weight: normal;
+}
+
+.keyboard-settings .settings-key {
+  justify-content: center;
+}
+
+.keyboard-settings .settings-key input {
+  width: 12rem;
+  text-align: center;
+}
+
+.keyboard-settings input[type="checkbox"] {
+  width: 1.6rem;
+  height: 1.6rem;
+  accent-color: #83d2cd;
+}
+
+.keyboard-settings td:last-child button {
+  width: 100%;
+  color: #b9cdcc;
+}

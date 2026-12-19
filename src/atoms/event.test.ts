@@ -20,6 +20,7 @@ import {
   pageDirectionAtom,
 } from "./app";
 import { archiveSortErrorAtom, setArchiveSortRowsAtom } from "./archiveSorting";
+import { keyboardConfigAtom } from "./config";
 import { handleEventAtom } from "./event";
 import { logMessageAtom } from "./log";
 import { currentArchiveSortRowsAtom, openingImageIndexAtom, viewingImageAtom } from "./source";
@@ -53,10 +54,11 @@ test("ホイールと方向反転したキーでページ移動し、中ボタ�
   store.set(pageDirectionAtom, "right");
   await store.set(handleEventAtom, {
     key: "ArrowLeft",
+    preventDefault: vi.fn(),
     ctrlKey: false,
     shiftKey: false,
     metaKey: false,
-  } as KeyboardEvent);
+  } as unknown as KeyboardEvent);
   expect(store.get(openingImageIndexAtom)).toBe(0);
   await store.set(handleEventAtom, { button: 1 } as MouseEvent);
   expect(store.get(isMagnifierEnabledAtom)).toBe(true);
@@ -182,4 +184,81 @@ test("操作を割り当てたボタンでも検索の失敗を通知する", as
   vi.mocked(searchAtBrowser).mockRejectedValueOnce("offline");
   await store.set(handleEventAtom, { event: AppEvent.SORT_ARCHIVE, payload });
   expect(store.get(logMessageAtom)).toBe("ブラウザで検索できなかった: offline\n");
+});
+
+test("変更したキーを復元し、同じ次ページ操作でもキーごとに反転する", async () => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+    },
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const settings = createStore();
+  settings.set(
+    keyboardConfigAtom,
+    settings.get(keyboardConfigAtom).map((row) => {
+      if (row.key === "ArrowLeft" && row.event === AppEvent.MOVE_NEXT_PAGE)
+        return { ...row, key: "j", alt: true, isHorizontalSwitch: false };
+      if (row.key === " " && !row.shift) return { ...row, isHorizontalSwitch: true };
+      if (row.key === "f") return { ...row, key: "" };
+      return row;
+    }),
+  );
+
+  const store = createStore();
+  store.set(singleOrDoubleAtom, "single");
+  await store.set(handleEventAtom, open);
+  const press = (key: string, altKey = false) =>
+    store.set(handleEventAtom, {
+      key,
+      altKey,
+      ctrlKey: false,
+      shiftKey: false,
+      metaKey: false,
+      preventDefault: vi.fn(),
+    } as unknown as KeyboardEvent);
+  await press("ArrowLeft");
+  await press("j");
+  await press("f");
+  expect(searchAtBrowser).not.toHaveBeenCalled();
+  expect(store.get(openingImageIndexAtom)).toBe(0);
+  await press(" ");
+  expect(store.get(openingImageIndexAtom)).toBe(1);
+  store.set(pageDirectionAtom, "right");
+  await press("j", true);
+  expect(store.get(openingImageIndexAtom)).toBe(2);
+  await press(" ");
+  expect(store.get(openingImageIndexAtom)).toBe(1);
+});
+
+test("ボタンにフォーカス中のEnterとSpaceはボタンの操作に使う", async () => {
+  class Button {
+    closest(selector: string) {
+      return selector === "button" ? this : null;
+    }
+  }
+  vi.stubGlobal("HTMLElement", Button);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const store = createStore();
+  await store.set(handleEventAtom, open);
+  const preventDefault = vi.fn();
+  for (const key of [" ", "Enter"]) {
+    await store.set(handleEventAtom, {
+      key,
+      target: new Button(),
+      preventDefault,
+      ctrlKey: false,
+      shiftKey: false,
+      metaKey: false,
+    } as unknown as KeyboardEvent);
+  }
+  expect(preventDefault).not.toHaveBeenCalled();
+  expect(store.get(openingImageIndexAtom)).toBe(0);
+  expect(store.get(isOpeningRenameViewAtom)).toBe(false);
 });

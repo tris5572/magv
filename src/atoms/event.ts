@@ -1,7 +1,7 @@
 import { atom, type Getter } from "jotai";
 import { AppViewMode } from "../types/app";
-import { type KeyboardConfig } from "../types/config";
-import { AppEvent, type AppCommand, type SimpleAppEvent } from "../types/event";
+import { sameShortcut, shortcutFromEvent } from "../utils/keyboard";
+import { AppEvent, type AppCommand } from "../types/event";
 import { archiveSortKeyFromEvent } from "../utils/archiveSortShortcut";
 import { getHorizontalSwitchEvent } from "../utils/event";
 import { appViewMode, isOpeningRenameViewAtom, pageDirectionAtom } from "./app";
@@ -34,16 +34,24 @@ export const handleEventAtom = atom(null, async (get, set, input: EventInput) =>
 function resolveCommand(get: Getter, input: EventInput): AppCommand | undefined {
   if (typeof input === "string" || "event" in input) return input;
   if ("key" in input) {
+    if (get(isOpeningRenameViewAtom) || !canUseShortcut(input)) return;
     const key = archiveSortKeyFromEvent(input);
     // 取り消しと割り当て済みの振り分けキーは通常のキー設定より優先する。
     const row = key ? get(currentArchiveSortRowsAtom)?.find((item) => item.key === key) : undefined;
     const payload = key === "0" ? key : row;
     if (payload && (payload === "0" || payload.destination || payload.action)) {
-      if (get(isOpeningRenameViewAtom) || !canSortWithShortcut(input)) return;
+      if (input.repeat) return;
       input.preventDefault();
       return { event: AppEvent.SORT_ARCHIVE, payload };
     }
-    return convertKeyboardEvent(input, get(keyboardConfigAtom), get(pageDirectionAtom));
+    const shortcut = shortcutFromEvent(input);
+    if (!shortcut) return;
+    const binding = get(keyboardConfigAtom).find((item) => sameShortcut(item, shortcut));
+    if (!binding) return;
+    input.preventDefault();
+    return binding.isHorizontalSwitch && get(pageDirectionAtom) === "right"
+      ? getHorizontalSwitchEvent(binding.event)
+      : binding.event;
   }
   if ("deltaY" in input) {
     if (input.deltaY > 0) return AppEvent.MOVE_NEXT_PAGE;
@@ -79,41 +87,14 @@ function failureMessage(event: AppEvent | undefined): string {
   }
 }
 
-function canSortWithShortcut(event: KeyboardEvent): boolean {
-  if (event.repeat || event.isComposing || event.defaultPrevented) return false;
+function canUseShortcut(event: KeyboardEvent): boolean {
+  if (event.isComposing || event.defaultPrevented) return false;
   const target = event.target;
   return !(
     typeof HTMLElement !== "undefined" &&
     target instanceof HTMLElement &&
-    (target.isContentEditable || target.closest("input, textarea, select"))
+    (target.isContentEditable ||
+      target.closest("input, textarea, select") ||
+      ((event.key === "Enter" || event.key === " ") && target.closest("button")))
   );
-}
-
-/**
- * キーボード操作をイベントへ変換する
- *
- * 変換できなかったときは undefined を返す
- */
-function convertKeyboardEvent(
-  input: KeyboardEvent,
-  config: KeyboardConfig[],
-  pageDirection: "left" | "right",
-): SimpleAppEvent | undefined {
-  for (const c of config) {
-    if (
-      input.key === c.key &&
-      input.ctrlKey === c.ctrl &&
-      input.shiftKey === c.shift &&
-      input.metaKey === c.meta
-    ) {
-      const ev = c.event;
-      // 左右反転
-      if (pageDirection === "right" && c.isHorizontalSwitch) {
-        return getHorizontalSwitchEvent(ev);
-      } else {
-        return ev;
-      }
-    }
-  }
-  return undefined;
 }

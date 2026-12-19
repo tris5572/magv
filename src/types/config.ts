@@ -16,6 +16,7 @@ export type KeyboardConfig = {
    * Ctrl キーの押下フラグ
    */
   ctrl: boolean;
+  alt: boolean;
   /**
    * Meta キーの押下フラグ
    *

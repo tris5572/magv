@@ -10,6 +10,7 @@ import { AppEvent, type SimpleAppEvent } from "../types/event";
 const HORIZONTAL_SWITCH_PAIR: [SimpleAppEvent, SimpleAppEvent][] = [
   [AppEvent.MOVE_NEXT_PAGE, AppEvent.MOVE_PREV_PAGE],
   [AppEvent.MOVE_NEXT_SINGLE_IMAGE, AppEvent.MOVE_PREV_SINGLE_IMAGE],
+  [AppEvent.SWITCH_NEXT_SOURCE, AppEvent.SWITCH_PREV_SOURCE],
   [AppEvent.MOVE_LAST_PAGE, AppEvent.MOVE_FIRST_PAGE],
 ];
 

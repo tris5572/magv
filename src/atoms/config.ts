@@ -1,14 +1,18 @@
 import { atom } from "jotai";
+import { atomWithLazy } from "jotai/utils";
+import { sameShortcut } from "../utils/keyboard";
+import { getHorizontalSwitchEvent } from "../utils/event";
 import { type KeyboardConfig } from "../types/config";
 import { AppEvent } from "../types/event";
 
 /**
  * 右開きでのデフォルトのキーボード操作
  */
-const DEFAULT_KEYBOARD_CONFIG = [
+export const DEFAULT_KEYBOARD_CONFIG: readonly KeyboardConfig[] = [
   {
     key: "ArrowLeft",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     isHorizontalSwitch: true,
@@ -17,6 +21,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "ArrowRight",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     isHorizontalSwitch: true,
@@ -25,6 +30,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "ArrowLeft",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: true,
     isHorizontalSwitch: true,
@@ -33,6 +39,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "ArrowRight",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: true,
     isHorizontalSwitch: true,
@@ -41,6 +48,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "ArrowDown",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     event: AppEvent.SWITCH_NEXT_SOURCE,
@@ -48,6 +56,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "ArrowUp",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     event: AppEvent.SWITCH_PREV_SOURCE,
@@ -55,6 +64,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "r",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     event: AppEvent.SWITCH_RANDOM_SOURCE,
@@ -62,6 +72,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "Home",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     isHorizontalSwitch: true,
@@ -70,6 +81,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "ArrowLeft",
     ctrl: false,
+    alt: false,
     meta: true,
     shift: false,
     isHorizontalSwitch: true,
@@ -78,6 +90,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "End",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     isHorizontalSwitch: true,
@@ -86,6 +99,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "ArrowRight",
     ctrl: false,
+    alt: false,
     meta: true,
     shift: false,
     isHorizontalSwitch: true,
@@ -94,6 +108,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: " ",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     event: AppEvent.MOVE_NEXT_PAGE,
@@ -101,6 +116,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: " ",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: true,
     event: AppEvent.MOVE_PREV_PAGE,
@@ -108,6 +124,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "!",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: true,
     event: AppEvent.ADD_EXCLAMATION_MARK,
@@ -115,6 +132,7 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "Enter",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     event: AppEvent.OPEN_RENAME_VIEW,
@@ -122,31 +140,58 @@ const DEFAULT_KEYBOARD_CONFIG = [
   {
     key: "f",
     ctrl: false,
+    alt: false,
     meta: false,
     shift: false,
     event: AppEvent.SEARCH_FILE_NAME,
   },
-] satisfies KeyboardConfig[];
+];
 
-// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
-// #region 内部データ保持 atom
-// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+const STORAGE_KEY = "magv.keyboard.v1";
 
-const $keyboardConfigAtom = atom<KeyboardConfig[]>(DEFAULT_KEYBOARD_CONFIG);
+// 同じ操作に複数のキーがあるため、初期設定の各行を独立した割り当てとして保存する。
+function validBinding(value: unknown, index: number): value is KeyboardConfig {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<KeyboardConfig>;
+  return (
+    row.event === DEFAULT_KEYBOARD_CONFIG[index].event &&
+    typeof row.key === "string" &&
+    typeof row.ctrl === "boolean" &&
+    typeof row.alt === "boolean" &&
+    typeof row.meta === "boolean" &&
+    typeof row.shift === "boolean" &&
+    (row.isHorizontalSwitch === undefined || typeof row.isHorizontalSwitch === "boolean")
+  );
+}
 
-// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
-// #region 外部公開 atom
-// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+const storedKeyboardAtom = atomWithLazy((): readonly KeyboardConfig[] => {
+  try {
+    const rows: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
+    if (
+      Array.isArray(rows) &&
+      rows.length === DEFAULT_KEYBOARD_CONFIG.length &&
+      rows.every(validBinding)
+    ) {
+      return rows;
+    }
+  } catch {
+    // 保存データが読めなくても既定の操作は使えるようにする。
+  }
+  return DEFAULT_KEYBOARD_CONFIG;
+});
 
-/**
- * キーボード操作の設定内容を取得する atom
- */
 export const keyboardConfigAtom = atom(
-  (get) => {
-    return get($keyboardConfigAtom);
-  },
-  (_, set, config: KeyboardConfig[]) => {
-    // TODO: ちゃんとセットする
-    set($keyboardConfigAtom, config);
+  (get) => get(storedKeyboardAtom),
+  (_, set, rows: readonly KeyboardConfig[]) => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
+    set(storedKeyboardAtom, rows);
   },
 );
+
+export function canReverse(row: KeyboardConfig) {
+  return getHorizontalSwitchEvent(row.event) !== row.event;
+}
+
+export function hasConflict(rows: readonly KeyboardConfig[], index: number, next: KeyboardConfig) {
+  return next.key !== "" && rows.some((row, i) => i !== index && sameShortcut(row, next));
+}

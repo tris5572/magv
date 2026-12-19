@@ -9,6 +9,7 @@ import {
 import type { KeyboardConfig } from "../types/config";
 import { AppEvent, ARCHIVE_SORT_ACTIONS, type SimpleAppEvent } from "../types/event";
 import { formatShortcut, isReserved, shortcutFromEvent } from "../utils/keyboard";
+import "./KeyboardSettings.css";
 
 const labels: Partial<Record<SimpleAppEvent, string>> = {
   ...ARCHIVE_SORT_ACTIONS,

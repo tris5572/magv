@@ -11,10 +11,44 @@ html {
 :root {
   color: #f6f6f6;
   background-color: #0f0f0f;
-  font-family: sans-serif;
-  /* テーマカラーの定義 */
-  --black-color: hsl(180 10% 5%);
-  --white-color: hsl(180 10% 80%);
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  --panel: #101426f5;
+  --line: #a5b4ff30;
+  --muted: #b7c2df;
+  --accent: #8de5ff;
+}
+button:enabled {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.standby {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 clamp(10px, 3vw, 40px);
+  background: #0a0d1a;
+  border-top: 1px solid var(--line);
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+.standby span:first-child {
+  letter-spacing: 0.14em;
+  font-size: 10px;
+}
+.standby span:first-child::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: #67f2d3;
+  box-shadow: 0 0 9px #67f2d3;
+  border-radius: 50%;
+  margin-right: 8px;
 }
 
 .cursor-hidden,

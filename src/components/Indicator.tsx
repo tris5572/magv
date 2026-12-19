@@ -1,6 +1,6 @@
 import { useAtomValue, useStore } from "jotai";
 import React, { useCallback, useEffect, useRef } from "react";
-import { appViewMode, pageDirectionAtom } from "../atoms/app";
+import { appViewMode, pageDirectionAtom, singleOrDoubleAtom } from "../atoms/app";
 import { openingImageIndexAtom } from "../atoms/source";
 import { useImageData } from "../hooks/images";
 
@@ -25,8 +25,8 @@ const PAGE_STRING_STYLE: React.CSSProperties = {
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
-  color: "rgb(203 213 225)",
-  fontSize: "1.6rem",
+  color: "var(--muted)",
+  fontSize: "1.3rem",
 };
 
 /**
@@ -36,6 +36,7 @@ export function Indicator() {
   const imageData = useImageData();
   const elementRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
+  const layout = useAtomValue(singleOrDoubleAtom);
   const direction = useAtomValue(pageDirectionAtom);
   const store = useStore();
 
@@ -44,15 +45,15 @@ export function Indicator() {
   const moveIndex = imageData.moveIndex;
 
   const last = list.length;
-  const pageStr = last === 0 ? "- / -" : `${index + 1} / ${last}`;
-  const barWidth = last === 0 ? 0 : (index / (last - 1)) * 100;
+  const pageStr = `${index + 1} / ${last}`;
+  const barWidth = last <= 1 ? 0 : (index / (last - 1)) * 100;
 
   /** 進捗バーの色が付いた部分のスタイル */
   const barStyle: React.CSSProperties = {
     position: "absolute",
     top: 0,
     height: "32px",
-    background: "hsl(200 10% 30%)",
+    background: "linear-gradient(to bottom, var(--accent) 2px, #7a85ff30 2px)",
     width: `${barWidth}%`,
     right: direction === "left" ? 0 : undefined,
     left: direction === "right" ? 0 : undefined,
@@ -119,6 +120,17 @@ export function Indicator() {
       unsubscribe();
     };
   }, [store]);
+
+  if (!last)
+    return (
+      <footer className="standby">
+        <span>READY</span>
+        <span>
+          {direction === "left" ? "右開き" : "左開き"}　 /　{" "}
+          {layout === "double" ? "見開き" : "単体"}
+        </span>
+      </footer>
+    );
 
   return (
     <div style={CONTAINER_STYLE} ref={elementRef} onMouseDown={handleClick}>

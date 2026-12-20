@@ -1,51 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 216" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 156" fill="none">
   <defs>
-    <linearGradient id="edge">
-      <stop stop-color="#42efff" />
-      <stop offset=".5" stop-color="#e7faff" />
-      <stop offset="1" stop-color="#d39dff" />
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#819bb9" stop-opacity=".52" />
+      <stop offset="1" stop-color="#526988" stop-opacity=".22" />
     </linearGradient>
-    <linearGradient id="left" x1="0" y1="1" x2=".95" y2=".15">
-      <stop stop-color="#2375ed" stop-opacity=".38" />
-      <stop offset=".48" stop-color="#33ccff" stop-opacity=".7" />
-      <stop offset="1" stop-color="#b7ffff" />
-    </linearGradient>
-    <linearGradient id="right" x1="1" y1="1" x2="0" y2=".2">
-      <stop stop-color="#6641fc" stop-opacity=".4" />
-      <stop offset=".55" stop-color="#a376ff" stop-opacity=".83" />
-      <stop offset="1" stop-color="#ffeaff" />
-    </linearGradient>
-    <radialGradient id="aura">
-      <stop stop-color="#75baff" stop-opacity=".85" />
-      <stop offset="1" stop-color="#6641fa" stop-opacity="0" />
-    </radialGradient>
-    <path id="cover" d="M150 164Q108 143 48 143V49Q108 51 150 80Q192 51 252 49V143Q192 143 150 164Z" />
-    <path id="star" d="M0-11Q1-1 9 0Q1 1 0 11Q-1 1-9 0Q-1-1 0-11" fill="#d8f9ff" />
-    <filter id="bloom" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="4" />
-    </filter>
+    <g id="page" stroke-linejoin="round" stroke-width="2">
+      <path d="M102 148Q64 127 5 130V31Q61 30 102 60" stroke="#607795" fill="#1e2a40" />
+      <path d="M102 144Q70 119 17 117V18Q68 20 102 57" stroke="#8096af" fill="#26354d" />
+      <path d="M102 142Q77 111 31 104V5Q75 11 102 52Z" stroke="#a5b9cf" fill="url(#paper)" />
+    </g>
   </defs>
-  <ellipse cx="150" cy="183" rx="120" ry="22" fill="url(#aura)" />
-  <g stroke="url(#edge)">
-    <ellipse cx="150" cy="182" rx="132" ry="22" opacity=".32" />
-    <ellipse cx="150" cy="182" rx="101" ry="15" opacity=".62" />
-    <ellipse cx="150" cy="182" rx="81" ry="11" stroke-dasharray="2 6" opacity=".55" />
-    <use href="#cover" stroke-width="6" filter="url(#bloom)" opacity=".65" />
-    <use href="#cover" stroke-width="2" fill="#364bda" fill-opacity=".46" />
-    <use href="#cover" transform="translate(12 -9) scale(.92 1)" fill="#677dff" fill-opacity=".4" />
-    <path d="M150 154Q117 128 68 129V31Q120 36 150 70Q180 36 232 31V129Q183 128 150 154" fill="#889bff"
-      fill-opacity=".53" />
-  </g>
-  <g stroke-width="1.7" stroke-linejoin="round">
-    <path d="M150 153Q126 124 82 118V17Q126 25 150 66Z" fill="url(#left)" stroke="#b4ffff" />
-    <path d="M150 153Q174 124 218 118V17Q174 25 150 66Z" fill="url(#right)" stroke="#efd5ff" />
-  </g>
-  <path d="M82 17L150 66V153Q126 124 82 118ZM218 17L150 66V153Q174 124 218 118Z" fill="#fff" opacity=".1" />
-  <path d="M150 64V157" stroke="white" stroke-width="6" filter="url(#bloom)" />
-  <use href="#star" x="249" y="20" />
-  <use href="#star" transform="translate(29 107) scale(.74)" />
-  <use href="#star" transform="translate(272 89) scale(.52)" />
-  <circle cx="52" cy="30" r="2.5" fill="#76faff" />
-  <circle cx="211" cy="194" r="2.7" fill="#e4ccff" />
-  <circle cx="36" cy="171" r="2" fill="#96ffff" />
+  <use href="#page" />
+  <use href="#page" transform="translate(204 0) scale(-1 1)" />
 </svg>

@@ -1,59 +1,26 @@
 .welcome {
   height: 100%;
   container-type: size;
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding-top: min(4vh, 32px);
-  background:
-    radial-gradient(ellipse at 50% 43%, #38429955, transparent 46%),
-    radial-gradient(ellipse at 0 90%, #103a604d, transparent 50%),
-    radial-gradient(ellipse at 100% 90%, #49217a55, transparent 50%), #090b19;
+  background: radial-gradient(ellipse at 50% 45%, #192235, #0d111d 72%);
   user-select: none;
   -webkit-user-select: none;
 }
-.welcome::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(circle at 35% 24%, #8bcaff99 0.7px, transparent 1px) 0 0 / 157px 131px,
-    radial-gradient(circle at 69% 70%, #c9baff80 0.6px, transparent 1px) 0 0 / 227px 173px,
-    radial-gradient(#a4bcff26 0.65px, transparent 1px) center / 22px 22px;
-  mask-image: linear-gradient(transparent, black 23%, black 78%, transparent);
-}
-.waves {
-  position: absolute;
-  z-index: -1;
-  width: 100%;
-  height: 57%;
-  bottom: -1px;
-  mask-image: linear-gradient(black 62%, transparent);
-}
-.hologram {
-  width: min(72cqw, 46cqh, 330px);
+.welcome-book {
+  width: min(48cqw, 30cqh, 168px);
   pointer-events: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .hologram {
-    animation: hover-book 6s ease-in-out infinite alternate;
-  }
-}
-@keyframes hover-book {
-  to {
-    transform: translateY(-5px);
-  }
-}
 .welcome h1 {
-  font-size: clamp(16px, min(4.8cqh, 5.5cqw), 30px);
+  font-size: clamp(16px, min(4.4cqh, 5.5cqw), 24px);
   text-align: center;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  margin: 2cqh 0 3.5cqh;
+  letter-spacing: 0.05em;
+  color: #e1e7f0;
+  font-weight: 500;
+  margin: 4cqh 0 3cqh;
 }
 .welcome ul,
 .welcome li {
@@ -64,7 +31,7 @@
 }
 .welcome ul {
   flex-wrap: wrap;
-  color: #bec8e6;
+  color: #a8b4c7;
   font-size: clamp(12px, 2.7cqh, 15px);
   column-gap: 0;
 }
@@ -73,18 +40,18 @@
   line-height: 1;
 }
 .welcome li + li {
-  border-left: 1px solid #ffffff40;
+  border-left: 1px solid #ffffff26;
 }
 .welcome li svg {
   width: 1.3em;
   fill: none;
-  stroke: #9eaaff;
+  stroke: #91a6c3;
   stroke-width: 1.6;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 @container (height < 255px) {
-  .hologram {
+  .welcome-book {
     display: none;
   }
   .welcome ul {

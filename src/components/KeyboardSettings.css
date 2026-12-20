@@ -1,40 +1,138 @@
+.keyboard-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-bottom: 1.3rem;
+}
+.keyboard-tools label {
+  position: relative;
+  flex: 1 1 16rem;
+}
+.keyboard-tools svg {
+  position: absolute;
+  left: 1rem;
+  top: 0.8rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+.keyboard-tools input[type="search"] {
+  width: 100%;
+  padding-left: 3.4rem;
+}
 .keyboard-settings table {
   width: 100%;
-  border-collapse: collapse;
+  border-spacing: 0;
   white-space: nowrap;
 }
-
-.keyboard-settings th,
-.keyboard-settings td {
-  padding: 0.45rem;
-  border-bottom: 1px solid #333c3e;
+.keyboard-settings :is(th, td) {
+  padding: 0.55rem;
+  border-bottom: 1px solid var(--line);
   text-align: center;
 }
-
+.keyboard-settings thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #202840;
+  color: #c9d6f8;
+  font-size: 1.2rem;
+  padding-block: 0.8rem;
+}
 .keyboard-settings th:first-child {
   text-align: left;
+  padding-left: 1rem;
 }
-
 .keyboard-settings tbody th {
   font-weight: normal;
 }
-
+.keyboard-settings tr:is(:hover, :focus-within) {
+  background: #819dff12;
+}
 .keyboard-settings .settings-key {
   justify-content: center;
 }
-
 .keyboard-settings .settings-key input {
-  width: 12rem;
-  text-align: center;
+  width: 11rem;
 }
-
 .keyboard-settings input[type="checkbox"] {
-  width: 1.6rem;
-  height: 1.6rem;
-  accent-color: #83d2cd;
+  appearance: none;
+  width: 3.6rem;
+  height: 2.1rem;
+  border-radius: 2rem;
+  padding: 2px;
+  vertical-align: middle;
+  cursor: pointer;
+  background: #303954;
 }
-
+.keyboard-settings input[type="checkbox"]::before {
+  content: "";
+  display: block;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #c7d1ed;
+}
+.keyboard-settings input:checked {
+  background: var(--settings-glow);
+}
+.keyboard-settings input:checked::before {
+  margin-left: auto;
+  background: #121a35;
+}
 .keyboard-settings td:last-child button {
   width: 100%;
-  color: #b9cdcc;
+  font-size: 1.2rem;
+  color: var(--accent);
+}
+.keyboard-settings td:last-child button:disabled {
+  opacity: 1;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.keyboard-settings .changed th {
+  box-shadow: inset 3px 0 #ad9bff;
+}
+.keyboard-settings [role="status"] {
+  margin: 3rem 0;
+  text-align: center;
+  color: var(--muted);
+}
+.keyboard-tools input::placeholder {
+  color: var(--muted);
+}
+@media (max-width: 510px) {
+  .keyboard-settings table {
+    white-space: normal;
+    font-size: 1.2rem;
+  }
+  .keyboard-settings :is(th, td) {
+    padding-inline: 0.25rem;
+  }
+  .keyboard-settings th:first-child {
+    padding-left: 0.5rem;
+    min-width: 6rem;
+  }
+  .keyboard-settings .settings-key input {
+    width: 8rem;
+    padding-inline: 0.3rem;
+  }
+  .keyboard-settings td:last-child button {
+    padding-inline: 0.25rem;
+    gap: 0.2rem;
+  }
+  .keyboard-settings td:last-child svg {
+    display: none;
+  }
+}
+.settings-content:has(> .keyboard-settings) {
+  padding-top: 0;
+  scroll-padding-top: 6rem;
+}
+.keyboard-settings {
+  padding-top: 1.6rem;
+}
+.keyboard-settings thead span {
+  display: inline-block;
 }

@@ -1,6 +1,8 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import {
+  appViewMode,
+  isCursorVisibleAtom,
   isSlideshowRunningAtom,
   pageDirectionAtom,
   singleOrDoubleAtom,
@@ -9,6 +11,8 @@ import {
 import { handleEventAtom } from "../atoms/event";
 import { viewingImageAtom } from "../atoms/source";
 import { useSlideshow } from "../hooks/useSlideshow";
+import "./TopMenu.css";
+import { AppViewMode } from "../types/app";
 import { AppEvent } from "../types/event";
 
 /**
@@ -19,52 +23,53 @@ import { AppEvent } from "../types/event";
 export function TopMenu() {
   const [isVisible, setIsVisible] = useState(false);
 
-  // 表示/非表示状態に応じてスタイルを切替
-  const visibleStyle: CSSProperties = isVisible
-    ? {
-        backgroundColor: "hsl(0 0% 100% / 30%)",
-        backdropFilter: "blur(8px)",
-        padding: "0.5rem",
-      }
-    : {
-        backgroundColor: "transparent",
-        height: "3rem",
-      };
+  const empty = !useAtomValue(viewingImageAtom);
+  const setView = useSetAtom(appViewMode);
+  const showCursor = useSetAtom(isCursorVisibleAtom);
 
   return (
     <div
-      style={{ ...MENU_WRAPPER_STYLE, ...visibleStyle }}
+      className={empty ? "toolbar home" : "toolbar reader"}
       onMouseEnter={() => setIsVisible(true)}
       onMouseLeave={() => setIsVisible(false)}
     >
-      {isVisible && (
-        <div style={MENU_BODY_STYLE}>
+      {empty && (
+        <div className="brand">
+          <img src="/magv.svg" alt="" />
+          magv
+        </div>
+      )}
+      {(empty || isVisible) && (
+        <div className="controls">
           <SingleDoubleSwitcher />
           <PageDirectionSwitcher />
           <SlideshowController />
+          <button
+            type="button"
+            title="設定"
+            aria-label="設定"
+            onClick={() => {
+              showCursor(true);
+              setView(AppViewMode.Setting);
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M10 2h4l.7 2.5 2 .95 2.6-.6 2 3.5-1.8 2v3.3l1.8 2-2 3.5-2.6-.6-2 .95L14 22h-4l-.7-2.5-2-.95-2.6.6-2-3.5 1.8-2v-3.3l-1.8-2 2-3.5 2.6.6 2-.95Z" />
+              <circle cx="12" cy="12" r="3.5" />
+            </svg>
+          </button>
         </div>
       )}
     </div>
   );
 }
-
-/** 上部メニューに常に割り当てるスタイル */
-const MENU_WRAPPER_STYLE: CSSProperties = {
-  position: "absolute",
-  top: 0,
-  left: 0,
-  width: "100%",
-  color: "hsl(180 10% 20%)",
-};
-
-/** 上部メニューの中身を並べるスタイル */
-const MENU_BODY_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "row",
-  flexWrap: "wrap",
-  justifyContent: "center",
-  gap: "8px",
-};
 
 /**
  * 見開き表示を切り替えるコンポーネント
@@ -74,7 +79,7 @@ function SingleDoubleSwitcher() {
   const handleEvent = useSetAtom(handleEventAtom);
 
   return (
-    <div style={SWITCHER_STYLE}>
+    <div className="switcher">
       <IconButton
         src="/page-view-1.svg"
         label="単体"
@@ -105,7 +110,7 @@ function PageDirectionSwitcher() {
   const handleEvent = useSetAtom(handleEventAtom);
 
   return (
-    <div style={SWITCHER_STYLE}>
+    <div className="switcher">
       <IconButton
         src="/page-direction-left.svg"
         label="右開き"
@@ -138,15 +143,14 @@ function SlideshowController() {
   const [interval, setInterval] = useAtom(slideshowIntervalAtom);
 
   return (
-    <div style={{ ...SWITCHER_STYLE, gap: "0.2rem" }}>
+    <div className="switcher playback">
       <IconButton
         src={isSlideshowRunning ? "/player-stop.svg" : "/player-play.svg"}
         label={isSlideshowRunning ? "再生停止" : "自動再生"}
         onClick={() => (isSlideshowRunning ? stop() : start())}
         variant={isImageViewing ? "normal" : "disabled"}
       />
-      <div style={SLIDESHOW_INTERVAL_BOX_STYLE}>
-        間隔(秒)
+      <label title="自動再生の間隔">
         <input
           type="number"
           value={interval / 1000}
@@ -154,108 +158,36 @@ function SlideshowController() {
           min={0.1}
           step={0.1}
           max={100000}
-          style={SLIDESHOW_INTERVAL_INPUT_STYLE}
-        />
-      </div>
+          aria-label="自動再生の間隔（秒）"
+        />{" "}
+        秒
+      </label>
     </div>
   );
 }
 
-/** 切替ボタンのグループのスタイル */
-const SWITCHER_STYLE: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "center",
-};
-
-const SLIDESHOW_INTERVAL_INPUT_STYLE: CSSProperties = {
-  fontSize: "1.4rem",
-  width: "6rem",
-};
-
-const SLIDESHOW_INTERVAL_BOX_STYLE: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "4px",
-  paddingLeft: "4px",
-  fontSize: "1.2rem",
-  textShadow: "0 0 6px white",
-};
-
-/**
- * アイコンが付いたボタンのコンポーネント
- */
 function IconButton({
   src,
   label,
-  variant = "normal",
+  variant,
   onClick,
 }: {
   src: string;
-  label?: string;
-  /**
-   * ボタンのバリエーション
-   * - `normal`: 常時押下可能な普通のボタン
-   * - `disabled`: 押下不能なボタン
-   * - `selected`: 選択されている、色の枠が付いたボタン
-   * - `unselected`: 選択されていない、薄いボタン
-   */
-  variant?: "normal" | "disabled" | "selected" | "unselected";
-  onClick?: () => void;
-  style?: CSSProperties;
+  label: string;
+  variant: "normal" | "disabled" | "selected" | "unselected";
+  onClick: () => void;
 }) {
-  let buttonStyle: CSSProperties;
-  if (variant === "selected") {
-    buttonStyle = {
-      backgroundColor: "hsl(0 0% 100% / 80%)",
-      border: "3px solid hsl(180 80% 50% / 0.5)",
-      cursor: "pointer",
-    };
-  } else if (variant === "unselected") {
-    buttonStyle = {
-      backgroundColor: "hsl(0 0% 100% / 30%)",
-      border: "none",
-      cursor: "pointer",
-    };
-  } else if (variant === "disabled") {
-    buttonStyle = {
-      backgroundColor: "hsl(0 0% 100% / 30%)",
-      border: "none",
-    };
-  } else {
-    buttonStyle = {
-      backgroundColor: "hsl(0 0% 100% / 80%)",
-      border: "none",
-      cursor: "pointer",
-    };
-  }
-
   return (
     <button
-      style={{ ...ICON_BUTTON_COMMON_STYLE, ...buttonStyle }}
-      onClick={variant !== "disabled" ? onClick : undefined}
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={variant === "selected" ? true : variant === "unselected" ? false : undefined}
+      disabled={variant === "disabled"}
+      onClick={onClick}
     >
-      <div>
-        <img src={src} />
-      </div>
-      {label && <div style={BUTTON_LABEL_STYLE}>{label}</div>}
+      <img src={src} alt="" />
+      <span>{label}</span>
     </button>
   );
 }
-
-const ICON_BUTTON_COMMON_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  borderRadius: "8px",
-  padding: "2px 0 1px",
-  width: "5rem",
-};
-
-const BUTTON_LABEL_STYLE: CSSProperties = {
-  fontSize: "1.2rem",
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  letterSpacing: "-0.05rem",
-  fontFeatureSettings: "palt",
-};

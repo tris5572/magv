@@ -11,6 +11,7 @@ import {
   canRevealInFinderAtom,
 } from "../atoms/source";
 import { AppEvent } from "../types/event";
+import { Welcome } from "./Welcome";
 import { SingleImageView } from "./SingleImageView";
 
 /**
@@ -41,7 +42,7 @@ export function ImageView() {
   if (!viewingImage) {
     return (
       <div style={SINGLE_STYLE} onContextMenu={handleContextMenu}>
-        <EmptyMessage />
+        <Welcome />
       </div>
     );
   }
@@ -86,38 +87,6 @@ function getDoubleStyle(pageDirection: "right" | "left"): CSSProperties {
     alignItems: "center",
     overflow: "hidden",
   };
-}
-
-/** 空のメッセージのスタイル */
-const PLACEHOLDER_STYLE: CSSProperties = {
-  height: "100%",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  textAlign: "center",
-  userSelect: "none",
-  "-webkit-user-select": "none",
-  background: "var(--black-color)",
-  color: "color-mix(in srgb, var(--white-color) 50%, transparent)",
-  fontSize: "1.6rem",
-};
-
-/**
- * 画像を表示していない空のときにメッセージを表示するコンポーネント
- */
-function EmptyMessage() {
-  return (
-    <div style={PLACEHOLDER_STYLE}>
-      ファイルをドロップしてください
-      <br />
-      <br />
-      画像をまとめた zip / rar ファイル
-      <br />
-      画像ファイル
-      <br />
-      画像が入ったフォルダ
-    </div>
-  );
 }
 
 /**

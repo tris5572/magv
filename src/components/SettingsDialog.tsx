@@ -1,3 +1,4 @@
+import { SettingsIcon } from "./SettingsIcon";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useLayoutEffect, useRef, useState } from "react";
 import { appViewMode } from "../atoms/app";
@@ -46,7 +47,10 @@ function SettingsModal() {
       }}
     >
       <header className="settings-header">
-        <h1 id="settings-title">設定</h1>
+        <h1 id="settings-title">
+          <SettingsIcon name="settings" />
+          設定
+        </h1>
         <nav aria-label="設定の種類">
           {sections.map(({ id, label }) => (
             <button
@@ -59,12 +63,19 @@ function SettingsModal() {
                 setError("");
               }}
             >
+              <SettingsIcon name={id === "archive" ? "folder" : "keyboard"} />
               {label}
             </button>
           ))}
         </nav>
-        <button type="button" disabled={busy} onClick={close}>
-          閉じる
+        <button
+          type="button"
+          disabled={busy}
+          onClick={close}
+          aria-label="閉じる"
+          title="閉じる（Esc）"
+        >
+          <SettingsIcon name="close" />
         </button>
       </header>
 
@@ -79,7 +90,10 @@ function SettingsModal() {
       )}
 
       <footer className="settings-footer">
-        {error ? <p role="alert">{error}</p> : <p>変更は自動で保存される</p>}
+        {error ? <p role="alert">{error}</p> : <p className="autosave">変更は自動保存</p>}
+        <span>
+          <kbd>Esc</kbd> 閉じる
+        </span>
       </footer>
     </dialog>
   );

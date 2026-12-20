@@ -1,0 +1,114 @@
+.toolbar {
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.toolbar.home {
+  justify-content: space-between;
+  padding: clamp(10px, 3vh, 28px) clamp(10px, 3vw, 40px);
+}
+.brand {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font: 700 24px/1 system-ui;
+  letter-spacing: -0.05em;
+}
+.brand img {
+  width: 32px;
+}
+.controls,
+.switcher,
+.controls label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.controls {
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.reader .controls {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin: 8px;
+  padding: 7px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 28px #0005;
+}
+.switcher {
+  gap: 2px;
+  padding: 3px;
+  background: #aebaff0c;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.controls button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 6px 9px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.home button span {
+  display: none;
+}
+.controls button:enabled:not([aria-pressed="true"]):hover {
+  background: #aebaff26;
+}
+.controls button:disabled {
+  opacity: 0.38;
+}
+.controls button[aria-pressed="true"] {
+  background: linear-gradient(120deg, #80e9ff, #b0a1ff);
+  color: #101629;
+}
+.controls img,
+.controls svg {
+  width: 19px;
+  height: 19px;
+}
+.controls button:not([aria-pressed="true"]) img {
+  filter: invert(0.85);
+}
+.controls label {
+  font-size: 12px;
+  padding-right: 6px;
+  gap: 4px;
+}
+.controls input {
+  width: 7.8rem;
+  font-size: 13px;
+  border: none;
+  border-radius: 5px;
+  padding: 4px;
+  background: #060815;
+}
+@media (max-width: 520px) {
+  .brand {
+    font-size: 0;
+  }
+  .controls {
+    gap: 3px;
+  }
+  .home button {
+    padding: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .brand {
+    display: none;
+  }
+  .toolbar.home {
+    justify-content: center;
+  }
+}
